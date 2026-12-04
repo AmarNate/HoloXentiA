@@ -108,6 +108,72 @@ window.HXA = window.HXA || {};
     root.appendChild(row);
   }
 
+  // the blend dial: every blend on one strip, the chosen one lit in the middle, the rest fading into the beam's edges;
+  // swipe to turn it (it settles on the nearest), or tap a name you can see
+  function dial(names, selected, pick) {
+    const y = Li.L.plateBottom + DB.rows.params,
+      w = Math.min(Li.edgeX(1, y) - Li.edgeX(-1, y) - 16, 320),
+      box = document.createElement('div'),
+      strip = document.createElement('div');
+    box.className = 'dial';
+    box.style.left = 201 - w / 2 + 'px';
+    box.style.width = w + 'px';
+    box.style.top = y - 20 + 'px';
+    strip.className = 'strip';
+    names.forEach(n => strip.appendChild(word(n, n === selected, null, null, null)));
+    box.appendChild(strip);
+    root.appendChild(box);
+    const kids = [...strip.children],
+      centre = el => el.offsetLeft + el.offsetWidth / 2;
+    let at = w / 2 - centre(kids[names.indexOf(selected)]);
+    const put = x => (strip.style.transform = 'translateX(' + x + 'px)');
+    put(at);
+    turn(
+      box,
+      strip,
+      kids,
+      w,
+      () => at,
+      x => put(x),
+      x => {
+        const near = kids.reduce((best, k) => (Math.abs(x + centre(k) - w / 2) < Math.abs(x + centre(best) - w / 2) ? k : best));
+        at = w / 2 - centre(near);
+        put(at);
+        if (near.textContent !== selected) pick(near.textContent);
+      }
+    );
+  }
+
+  // the dial's hands: a drag turns the strip, a release without a drag is a tap on the name under the finger
+  function turn(box, strip, kids, w, getAt, put, settle) {
+    let x0 = null,
+      at0 = 0,
+      moved = false;
+    box.addEventListener('pointerdown', e => {
+      box.setPointerCapture(e.pointerId);
+      x0 = e.clientX;
+      at0 = getAt();
+      moved = false;
+    });
+    box.addEventListener('pointermove', e => {
+      if (x0 === null) return;
+      const dx = (e.clientX - x0) / Li.L.s;
+      if (Math.abs(dx) > 6) moved = true;
+      if (moved) put(at0 + dx);
+    });
+    box.addEventListener('pointerup', e => {
+      if (x0 === null) return;
+      const dx = (e.clientX - x0) / Li.L.s;
+      x0 = null;
+      if (moved) return settle(at0 + dx);
+      const r = box.getBoundingClientRect(),
+        local = (e.clientX - r.left) / Li.L.s - at0;
+      const hit = kids.find(k => local >= k.offsetLeft && local <= k.offsetLeft + k.offsetWidth);
+      if (hit) settle(w / 2 - (hit.offsetLeft + hit.offsetWidth / 2));
+    });
+    box.addEventListener('pointercancel', () => (x0 = null));
+  }
+
   // a straight-line slider; v and the change are 0..1
   function slider(v, change, label) {
     const p = Li.L.plate,
@@ -199,7 +265,7 @@ window.HXA = window.HXA || {};
       );
       nameLine(p, st.sel);
     } else if (st.sel > 0) {
-      params(DB.blends, p.blend, b => HXA.App.setBlend(b));
+      dial(DB.blends, p.blend, b => HXA.App.setBlend(b));
       slider(p.opacity, v => HXA.App.setOpacity(v), 'opacity');
       value(String(Math.round(p.opacity * 100)), true);
     } else value('base plate', false);

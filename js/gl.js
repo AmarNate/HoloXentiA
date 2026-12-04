@@ -27,7 +27,7 @@ in vec2 v_uv;
 out vec4 o;
 uniform sampler2D u_dst;      // the plates under this one, already stacked
 uniform sampler2D u_src;      // this plate's picture
-uniform int u_mode;           // 0 normal, 1 screen, 2 lighten
+uniform int u_mode;           // the blend, numbered as HXA.DB.blends
 uniform float u_opacity;
 uniform vec4 u_place;         // where the plate sits on the frame: scale xy, offset xy (frame units)
 uniform vec2 u_frame;         // frame size in pixels at this render
@@ -37,6 +37,48 @@ uniform float u_feather;      // pixels at this render
 uniform int u_invert;
 uniform float u_time;         // reserved for video (Phase 2)
 uniform int u_base;           // the base plate has nothing under it
+
+// the blends (W3C compositing formulas, in display space as his phone apps do)
+float burn(float d, float s) { return d >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - d) / s); }
+float dodge(float d, float s) { return d <= 0.0 ? 0.0 : s >= 1.0 ? 1.0 : min(1.0, d / (1.0 - s)); }
+float hard(float d, float s) { return s <= 0.5 ? d * 2.0 * s : 1.0 - (1.0 - d) * (1.0 - (2.0 * s - 1.0)); }
+float soft(float d, float s) {
+  float D = d <= 0.25 ? ((16.0 * d - 12.0) * d + 4.0) * d : sqrt(d);
+  return s <= 0.5 ? d - (1.0 - 2.0 * s) * d * (1.0 - d) : d + (2.0 * s - 1.0) * (D - d);
+}
+float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+vec3 clipColour(vec3 c) {
+  float l = lum(c), n = min(c.r, min(c.g, c.b)), x = max(c.r, max(c.g, c.b));
+  if (n < 0.0) c = l + (c - l) * l / (l - n);
+  if (x > 1.0) c = l + (c - l) * (1.0 - l) / (x - l);
+  return c;
+}
+vec3 setLum(vec3 c, float l) { return clipColour(c + (l - lum(c))); }
+float sat(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+vec3 setSat(vec3 c, float s) {
+  float x = max(c.r, max(c.g, c.b)), n = min(c.r, min(c.g, c.b));
+  return x > n ? (c - n) * s / (x - n) : vec3(0.0);
+}
+
+vec3 blend(int m, vec3 d, vec3 s) {
+  if (m == 1) return min(d, s);                                                   // darken
+  if (m == 2) return d * s;                                                       // multiply
+  if (m == 3) return vec3(burn(d.r, s.r), burn(d.g, s.g), burn(d.b, s.b));        // colour burn
+  if (m == 4) return max(d, s);                                                   // lighten
+  if (m == 5) return 1.0 - (1.0 - d) * (1.0 - s);                                 // screen
+  if (m == 6) return vec3(dodge(d.r, s.r), dodge(d.g, s.g), dodge(d.b, s.b));     // colour dodge
+  if (m == 7) return min(vec3(1.0), d + s);                                       // add
+  if (m == 8) return vec3(hard(s.r, d.r), hard(s.g, d.g), hard(s.b, d.b));        // overlay
+  if (m == 9) return vec3(soft(d.r, s.r), soft(d.g, s.g), soft(d.b, s.b));        // soft light
+  if (m == 10) return vec3(hard(d.r, s.r), hard(d.g, s.g), hard(d.b, s.b));       // hard light
+  if (m == 11) return abs(d - s);                                                 // difference
+  if (m == 12) return d + s - 2.0 * d * s;                                        // exclusion
+  if (m == 13) return setLum(setSat(s, sat(d)), lum(d));                          // hue
+  if (m == 14) return setLum(setSat(d, sat(s)), lum(d));                          // saturation
+  if (m == 15) return setLum(s, lum(d));                                          // colour
+  if (m == 16) return setLum(d, lum(s));                                          // luminosity
+  return s;                                                                       // normal
+}
 
 float shutterMask(vec2 uv) {
   vec2 p = (uv - u_shutter.xy) * u_frame;
@@ -51,9 +93,7 @@ void main() {
   vec2 suv = (v_uv - u_place.zw) / u_place.xy;
   bool inside = all(greaterThanEqual(suv, vec2(0.0))) && all(lessThanEqual(suv, vec2(1.0)));
   vec4 src = inside ? texture(u_src, suv) : vec4(0.0);
-  vec3 b = src.rgb;
-  if (u_mode == 1) b = 1.0 - (1.0 - dst.rgb) * (1.0 - src.rgb);
-  else if (u_mode == 2) b = max(dst.rgb, src.rgb);
+  vec3 b = blend(u_mode, dst.rgb, src.rgb);
   float a = u_opacity * src.a * (u_shutterOn == 1 ? shutterMask(v_uv) : 1.0) + u_time * 0.0;
   o = vec4(mix(dst.rgb, b, a), 1.0);
 }`;

@@ -28,7 +28,7 @@ window.HXA = window.HXA || {};
 <p>Hold a plate's name for up, down, hide and remove.</p>
 
 <h2 class="lit">blends</h2>
-<p>normal: the plate covers what is under it.<br>screen: only light comes through, and black drops out. Use it for particles and glow on black.<br>lighten: keeps whichever is brighter, pixel by pixel.</p>
+<p>The blend row is a dial. The blend in use is lit in the middle; swipe to turn it, or tap a name you can see.</p>\n<p>normal covers. darken, multiply and colour burn keep the dark. lighten, screen, colour dodge and add keep the light (screen drops black out: particles and glow on black). overlay, soft light and hard light push contrast. difference and exclusion invert. hue, saturation, colour and luminosity take one part of the plate's colour.</p>
 <p>The line under the blends is the plate's opacity.</p>
 
 <h2 class="lit">the shutter</h2>

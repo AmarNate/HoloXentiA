@@ -9,7 +9,7 @@
 **Done:**
 - The bench: the photo whole on its plate, the X emitter, the beam with shine outside it, the backlight, the idle spark, letters as lights in the photo's colour.
 - Plates: up to four; + plate (several at once); select; drag to move, pinch to size; hold for up, down, hide/show, remove; rename.
-- Blends: normal, screen, lighten, with opacity.
+- Blends: all 17 (normal, darken, multiply, colour burn, lighten, screen, colour dodge, add, overlay, soft light, hard light, difference, exclusion, hue, saturation, colour, luminosity) on a dial, with opacity. The blend in use is lit in the middle; swipe to turn, tap a name you can see.
 - The shutter on any plate: size, feather, invert; drag to move; hold to remove.
 - Save: original, post 4:5, story 9:16 with a draggable guide; camera roll at full size (past 16.7 MP through the bundled encoder); instagram at 1080 wide; through the share sheet.
 - The guide with the notes spot and a draw-time readout.

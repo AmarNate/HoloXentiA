@@ -82,7 +82,7 @@ window.HXA = window.HXA || {};
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(u.u_src, 1);
     gl.uniform1i(u.u_base, i === 0 ? 1 : 0);
-    gl.uniform1i(u.u_mode, i === 0 ? 0 : DB.blendCode[p.blend]);
+    gl.uniform1i(u.u_mode, i === 0 ? 0 : DB.blends.indexOf(p.blend));
     gl.uniform1f(u.u_opacity, i === 0 ? 1 : p.opacity);
     gl.uniform4fv(u.u_place, i === 0 ? [1, 1, 0, 0] : place(p, base));
     gl.uniform2f(u.u_frame, to.w, to.h);

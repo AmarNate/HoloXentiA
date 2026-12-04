@@ -62,8 +62,22 @@
   },
   "blend_modes_v1": [
     "normal",
+    "darken",
+    "multiply",
+    "colour burn",
+    "lighten",
     "screen",
-    "lighten"
+    "colour dodge",
+    "add",
+    "overlay",
+    "soft light",
+    "hard light",
+    "difference",
+    "exclusion",
+    "hue",
+    "saturation",
+    "colour",
+    "luminosity"
   ],
   "mask": {
     "shape_first": "ellipse",
@@ -172,5 +186,6 @@
     "unlit_text": "rgb(92,138,164) for the cool beam; derived from the beam colour for warm photos",
     "approved": "2026-12-04 (board 8 v2 yes; letters ruling same evening)"
   },
-  "version": "α0.1"
+  "version": "α0.1",
+  "blend_dial": "the blend row is a dial: chosen blend lit in the middle, neighbours fading into the beam edges; swipe to turn, tap a visible name"
 }

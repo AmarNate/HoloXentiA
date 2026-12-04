@@ -142,6 +142,7 @@ async function run() {
   await save(p, shot);
   await guide(p, shot);
   await backAndOver(p, shot);
+  await allBlends(b);
   await bigSave(b);
   await sideways(b);
   log('page errors', 'zero', errs.join(' | ') || 'none', errs.length ? 'FAIL' : 'PASS');
@@ -171,25 +172,28 @@ async function frames(p) {
 }
 
 async function blends(p, three) {
-  await tapText(p, 'normal');
-  const nor = await picture(p);
-  log(
-    'blend: normal',
-    'top plate covers what is under it',
-    `picture moved ${diff(three, nor).toFixed(1)}`,
-    diff(three, nor) > 2 ? 'PASS' : 'FAIL'
-  );
-  await tapText(p, 'lighten');
-  const lig = await picture(p);
-  log('blend: lighten', 'brighter of the two', `moved ${diff(nor, lig).toFixed(1)} from normal`, diff(nor, lig) > 2 ? 'PASS' : 'FAIL');
-  await tapText(p, 'screen');
-  const scr = await picture(p);
-  log(
-    'blend: screen',
-    'back to screen, same picture as before',
-    `diff to first screen ${diff(three, scr).toFixed(2)}`,
-    diff(three, scr) < 0.5 ? 'PASS' : 'FAIL'
-  );
+  await p.evaluate(() => HXA.App.setBlend('screen'));
+  await settle(p);
+  const back = await picture(p);
+  log('back to screen', 'the same picture as before', `diff ${diff(three, back).toFixed(2)}`, diff(three, back) < 0.5 ? 'PASS' : 'FAIL');
+  // the dial by hand: tap the neighbour on the right, then swipe back
+  const right = await p.locator('.dial .word', { hasText: 'colour dodge' }).boundingBox();
+  await p.mouse.click(right.x + right.width / 2, right.y + right.height / 2);
+  await settle(p);
+  const tapped = await p.evaluate(() => HXA.Plates.state.plates[HXA.Plates.state.sel].blend);
+  log('blend dial: tap a neighbour', 'that blend is chosen and moves to the middle', tapped, tapped === 'colour dodge' ? 'PASS' : 'FAIL');
+  const box = await p.locator('.dial').boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down();
+  for (let i = 1; i <= 8; i++) await p.mouse.move(box.x + box.width / 2 + (i * 70) / 8, box.y + box.height / 2);
+  await p.mouse.up();
+  await settle(p);
+  const swiped = await p.evaluate(() => HXA.Plates.state.plates[HXA.Plates.state.sel].blend);
+  log('blend dial: swipe right', 'turns back towards the darker blends', swiped, ['screen', 'lighten'].includes(swiped) ? 'PASS' : 'FAIL');
+  await p.evaluate(() => HXA.App.setBlend('screen'));
+  await settle(p);
+  const lit = await p.locator('.dial .word.lit').allTextContents();
+  log('blend dial: the chosen blend', 'lit, centred', lit.join(), lit.join() === 'screen' ? 'PASS' : 'FAIL');
 }
 
 async function opacity(p) {
@@ -565,6 +569,33 @@ async function backAndOver(p, shot) {
     armed === 'start over?' && n === 0 && empty ? 'PASS' : 'FAIL'
   );
   await shot('10_start_over');
+}
+
+// every blend draws its own picture: two colour photos stacked, each blend differs from normal and no two are the same
+async function allBlends(b) {
+  const p = await (await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3 })).newPage();
+  await p.goto('file://' + path.resolve(INDEX));
+  await p.waitForTimeout(300);
+  await p.setInputFiles('#pick', path.join(PLATES, 'colour_base.jpg'));
+  await p.waitForTimeout(1000);
+  await p.setInputFiles('#add', [path.join(PLATES, 'colour_top.jpg')]);
+  await p.waitForTimeout(1000);
+  const pics = {};
+  for (const name of await p.evaluate(() => HXA.DB.blends)) {
+    await p.evaluate(x => HXA.App.setBlend(x), name);
+    await p.waitForTimeout(150);
+    pics[name] = await picture(p);
+  }
+  const names = Object.keys(pics),
+    same = [];
+  for (let i = 0; i < names.length; i++)
+    for (let j = i + 1; j < names.length; j++) if (diff(pics[names[i]], pics[names[j]]) < 0.05) same.push(names[i] + '=' + names[j]);
+  log(
+    'all ' + names.length + ' blends (two colour photos)',
+    'each draws its own picture',
+    same.length ? 'identical: ' + same.join(', ') : 'all distinct',
+    same.length ? 'FAIL' : 'PASS'
+  );
 }
 
 // a photo bigger than the iPhone canvas limit goes through the bundled encoder

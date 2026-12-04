@@ -13,8 +13,26 @@ HXA.DB = {
   rows: { params: 22, slider: 56, value: 68, list: [62, 106, 150, 194] },
   plateGap: 260, // from the X up to the plate's bottom edge
   plateSide: 14, // the plate never comes closer than this to the screen's sides
-  blends: ['normal', 'screen', 'lighten'],
-  blendCode: { normal: 0, screen: 1, lighten: 2 },
+  // the blends in the order the dial turns: darkening, lightening, contrast, difference, colour components
+  blends: [
+    'normal',
+    'darken',
+    'multiply',
+    'colour burn',
+    'lighten',
+    'screen',
+    'colour dodge',
+    'add',
+    'overlay',
+    'soft light',
+    'hard light',
+    'difference',
+    'exclusion',
+    'hue',
+    'saturation',
+    'colour',
+    'luminosity'
+  ],
   // saveFramePixels: the biggest stack a save draws (the iPhone's 24 MP photo fits whole; a 48 MP one is saved at 24 MP)
   // α0.1: four plate rows fit the beam; more plates wait for the plate column design (round 2)
   limits: { plates: 4, workLongEdge: 2048, canvasPixels: 16777216, saveFramePixels: 25000000 },
