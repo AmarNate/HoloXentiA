@@ -1,0 +1,420 @@
+/* HXA · the look
+ * Contents:
+ *   1. the lamps: the dot-light letters, lit and switched off, in the colour read from the photo
+ *   2. the bench: the field, the stage, the plate
+ *   3. the beam's rows and the slider
+ *   4. the X and the plates glyph
+ *   5. the guide
+ * The colours are set from the photo by light.js: --beam (r, g, b), --core, --off.
+ */
+
+@font-face {
+  font-family: 'HXA Doto';
+  src: url('../fonts/doto-900.woff2') format('woff2');
+  font-weight: 900;
+  font-display: block;
+}
+
+:root {
+  --beam: 143, 214, 255;
+  --core: #e8f6ff;
+  --off: rgb(92, 138, 164);
+  --field: #04060a;
+}
+
+/* ── 1. the lamps ─────────────────────────────────────────── */
+
+.word,
+.lit,
+.off,
+#beam,
+#empty,
+#busy {
+  font-family: 'HXA Doto', ui-monospace, monospace;
+  font-weight: 900;
+}
+
+.lit {
+  color: var(--core);
+  text-shadow:
+    0 0 2px rgb(var(--beam)),
+    0 0 8px rgba(var(--beam), 0.85),
+    0 0 16px rgba(var(--beam), 0.45);
+}
+
+.off {
+  color: var(--off);
+  text-shadow: none;
+}
+
+/* ── 2. the bench ─────────────────────────────────────────── */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--field);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#probe {
+  position: fixed;
+  top: env(safe-area-inset-top, 0);
+  bottom: env(safe-area-inset-bottom, 0);
+  left: 0;
+  width: 0;
+  pointer-events: none;
+}
+
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 402px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 30% at 50% 96%, rgba(var(--beam), 0.07), rgba(4, 6, 10, 0) 70%),
+    radial-gradient(ellipse 120% 90% at 50% 42%, #070b12 0%, #04060a 62%, #010204 100%);
+}
+
+#stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 90px 30px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
+
+#light,
+#over {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+#over {
+  z-index: 3;
+}
+
+#plate {
+  position: absolute;
+  display: block;
+  z-index: 2;
+}
+
+#touch {
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+}
+
+.empty {
+  position: absolute;
+  left: 0;
+  width: 402px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 22px;
+  z-index: 2;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty .small {
+  font-size: 11px;
+  margin-top: 10px;
+}
+
+/* ── 3. the beam's rows and the slider ────────────────────── */
+
+button {
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: manipulation;
+  font: inherit;
+}
+
+button:disabled {
+  opacity: 1;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.word {
+  position: absolute;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 5;
+}
+
+.word.top {
+  font-size: 14px;
+  padding: 0 8px;
+}
+
+.word .sub {
+  display: block;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+#beam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 402px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+#beam > * {
+  pointer-events: auto;
+}
+
+#beam.bloom,
+#light.bloom {
+  animation: bloom 0.32s steps(1, end) 1 both;
+}
+
+@keyframes bloom {
+  0% {
+    opacity: 0;
+  }
+
+  25% {
+    opacity: 0.7;
+  }
+
+  40% {
+    opacity: 0.15;
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  75% {
+    opacity: 0.55;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+.params {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 18px;
+}
+
+.params .word {
+  position: static;
+  height: 40px;
+  width: 70px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.params .word.lit {
+  font-size: 13px;
+}
+
+.track {
+  position: absolute;
+  height: 32px;
+  touch-action: none;
+}
+
+.track .dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 15px;
+  height: 1px;
+  background-image: radial-gradient(circle, rgba(var(--beam), 0.55) 0.6px, transparent 0.8px);
+  background-size: 5px 1px;
+}
+
+.track .fill {
+  position: absolute;
+  left: 0;
+  top: 14.5px;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(var(--beam), 0.25), rgb(var(--beam)));
+  box-shadow: 0 0 6px rgba(var(--beam), 0.8);
+}
+
+.track .knob {
+  position: absolute;
+  top: 9px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, var(--core) 35%, rgba(var(--beam), 0.9) 60%, rgba(var(--beam), 0) 100%);
+  box-shadow: 0 0 12px 3px rgba(var(--beam), 0.55);
+}
+
+.value {
+  position: absolute;
+  width: 200px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.busy {
+  position: absolute;
+  left: 0;
+  width: 402px;
+  text-align: center;
+  font-size: 11px;
+  z-index: 6;
+}
+
+/* one idle spark climbs the left edge, from the X up to the plate */
+@keyframes spark {
+  0% {
+    stroke-dashoffset: 7;
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+/* ── 4. the X and the plates glyph ────────────────────────── */
+
+.glyph {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  z-index: 5;
+}
+
+.glyph svg {
+  display: block;
+  overflow: visible;
+}
+
+#x.idle svg {
+  animation: breathe 4.2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── 5. the guide ─────────────────────────────────────────── */
+
+#guide {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(2, 3, 6, 0.985);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 22px calc(env(safe-area-inset-bottom, 0px) + 40px);
+  box-sizing: border-box;
+  font-family: 'HXA Doto', ui-monospace, monospace;
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--off);
+}
+
+#guide h1,
+#guide h2 {
+  font-weight: 900;
+  margin: 22px 0 6px;
+}
+
+#guide h1 {
+  font-size: 20px;
+  margin-top: 4px;
+}
+
+#guide h2 {
+  font-size: 15px;
+}
+
+#guide p {
+  margin: 0 0 10px;
+}
+
+#guide textarea {
+  width: 100%;
+  min-height: 120px;
+  box-sizing: border-box;
+  margin: 6px 0 8px;
+  background: rgba(var(--beam), 0.05);
+  color: var(--core);
+  border: 1px solid rgba(var(--beam), 0.35);
+  border-radius: 6px;
+  padding: 10px;
+  font:
+    16px ui-monospace,
+    monospace;
+}
+
+#guide .row {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+#guide .word {
+  position: static;
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #beam.bloom,
+  #x.idle svg,
+  .spark {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,163 @@
+/* HXA · plates
+ * Contents:
+ *   1. the state: the plates, which one is selected, the shutter on each
+ *   2. loading a photo: decode, keep the original file for saving, a working copy for the screen
+ *   3. the beam colour: the light read from the base photo, and the lamp colours made from it
+ */
+window.HXA = window.HXA || {};
+
+(function () {
+  'use strict';
+  const DB = HXA.DB;
+
+  // ── 1. the state ────────────────────────────────────────────────
+
+  const state = {
+    plates: [], // bottom first: plates[0] is the base
+    sel: 0, // the selected plate
+    mode: 'closed', // closed | plates | shutter | export
+    shutterParam: 'feather',
+    ratio: 'post',
+    crop: { x: 0.5, y: 0.5 }, // where the post/story frame sits on the photo (its centre, frame units)
+    dest: 'roll',
+    colour: null
+  };
+
+  function newShutter() {
+    const s = DB.shutter;
+    return { on: true, cx: s.cx, cy: s.cy, size: s.size, feather: s.featherAt1080, invert: false };
+  }
+
+  function addPlate(p) {
+    p.blend = state.plates.length ? 'screen' : 'normal'; // his layer method: what goes on top is light on black
+    p.opacity = 1;
+    p.scale = 1;
+    p.move = { x: 0, y: 0 };
+    p.shutter = null;
+    p.hidden = false;
+    p.name = p.name || nextName();
+    state.plates.push(p);
+    state.sel = state.plates.length - 1;
+    if (state.plates.length === 1) state.colour = beamColour(p.work);
+  }
+
+  // plate 1, plate 2 … the first number not in use; he can rename any of them
+  function nextName() {
+    for (let n = 1; ; n++) if (!state.plates.some(p => p.name === 'plate ' + n)) return 'plate ' + n;
+  }
+
+  function removePlate(i) {
+    const p = state.plates[i];
+    if (!p) return;
+    if (p.tex && HXA.Compositor) HXA.Compositor.forget(p);
+    state.plates.splice(i, 1);
+    state.sel = Math.max(0, Math.min(state.sel, state.plates.length - 1));
+    if (i === 0 && state.plates.length) {
+      state.plates[0].blend = 'normal';
+      state.colour = beamColour(state.plates[0].work);
+    }
+  }
+
+  function movePlate(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= state.plates.length) return;
+    const a = state.plates;
+    [a[i], a[j]] = [a[j], a[i]];
+    a[0].blend = 'normal';
+    state.sel = j;
+    state.colour = beamColour(a[0].work);
+  }
+
+  // ── 2. loading a photo ──────────────────────────────────────────
+
+  // a photo file decoded upright; older WebKit refuses the orientation option, so it is asked for and dropped if refused
+  async function decode(file) {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      return createImageBitmap(file);
+    }
+  }
+
+  // a File from the picker into a plate: the original stays for saving at full size
+  async function load(file) {
+    const bmp = await decode(file);
+    const W = bmp.width,
+      H = bmp.height;
+    const k = Math.min(1, DB.limits.workLongEdge / Math.max(W, H));
+    const work = document.createElement('canvas');
+    work.width = Math.round(W * k);
+    work.height = Math.round(H * k);
+    work.getContext('2d').drawImage(bmp, 0, 0, work.width, work.height);
+    bmp.close();
+    return { file, W, H, work };
+  }
+
+  // ── 3. the beam colour ──────────────────────────────────────────
+
+  // the brightest tenth of the photo, averaged; a colourless photo gives the cool baby-blue beam
+  function beamColour(cv) {
+    const s = document.createElement('canvas');
+    s.width = 64;
+    s.height = Math.max(1, Math.round((64 * cv.height) / cv.width));
+    const g = s.getContext('2d');
+    g.drawImage(cv, 0, 0, s.width, s.height);
+    const d = g.getImageData(0, 0, s.width, s.height).data;
+    const px = [];
+    for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2], d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722]);
+    px.sort((a, b) => b[3] - a[3]);
+    const top = px.slice(0, Math.max(1, Math.floor(px.length / 10)));
+    const m = [0, 1, 2].map(c => top.reduce((t, p) => t + p[c], 0) / top.length);
+    return lamps(m);
+  }
+
+  // from the read light: the beam, the lit lamp core and the lamp switched off
+  function lamps(rgb) {
+    const [h, s] = hsl(rgb);
+    const beam = s < 0.12 ? DB.beamCool : fromHsl(h, Math.min(1, Math.max(0.65, s * 1.6)), 0.66);
+    const core = beam.map(c => Math.round(c + (255 - c) * 0.72));
+    const off = liftToContrast(
+      beam.map(c => c * 0.55),
+      4.6
+    );
+    return { beam, core, off };
+  }
+
+  function hsl([r, g, b]) {
+    r /= 255;
+    g /= 255;
+    b /= 255;
+    const mx = Math.max(r, g, b),
+      mn = Math.min(r, g, b),
+      l = (mx + mn) / 2;
+    if (mx === mn) return [0, 0, l];
+    const d = mx - mn,
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h / 6, s, l];
+  }
+
+  function fromHsl(h, s, l) {
+    const f = n => {
+      const k = (n + h * 12) % 12,
+        a = s * Math.min(l, 1 - l);
+      return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return [f(0), f(8), f(4)];
+  }
+
+  // a lamp switched off keeps its colour, but always reads against the dark field
+  function liftToContrast(rgb, ratio) {
+    const lum = c => {
+      c /= 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    };
+    const L = p => 0.2126 * lum(p[0]) + 0.7152 * lum(p[1]) + 0.0722 * lum(p[2]);
+    const field = 0.0025;
+    let p = rgb.slice();
+    for (let i = 0; i < 40 && (L(p) + 0.05) / (field + 0.05) < ratio; i++) p = p.map(c => Math.min(255, c * 1.06 + 2));
+    return p.map(Math.round);
+  }
+
+  HXA.Plates = { state, decode, addPlate, removePlate, movePlate, load, newShutter, beamColour, lamps, liftToContrast };
+})();

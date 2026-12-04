@@ -1,0 +1,265 @@
+/* HXA · compositor
+ * Contents:
+ *   1. placing a plate on the frame (cover fit, then his move and scale)
+ *   2. the stack: every visible plate onto the one under it, bottom first
+ *   3. the screen: draw the stack onto the plate on screen, only when something changed
+ *   4. the full-size stack for saving, one plate's original at a time
+ */
+window.HXA = window.HXA || {};
+
+(function () {
+  'use strict';
+  const DB = HXA.DB,
+    P = HXA.Plates;
+  let ctx = null,
+    canvas = null,
+    pingA = null,
+    pingB = null,
+    queued = false;
+
+  function init(cv) {
+    canvas = cv;
+    ctx = HXA.GL.create(cv);
+    return !!ctx;
+  }
+
+  function texFor(p) {
+    if (!p.tex) p.tex = HXA.GL.texture(ctx, p.work);
+    return p.tex;
+  }
+
+  function forget(p) {
+    if (p.tex) ctx.gl.deleteTexture(p.tex);
+    p.tex = null;
+  }
+
+  // ── 1. placing a plate ──────────────────────────────────────────
+
+  // the frame is the base photo; any other plate covers it, then moves and scales as he set it
+  function place(p, base) {
+    const fa = base.W / base.H,
+      pa = p.W / p.H;
+    let sx = 1,
+      sy = 1;
+    if (pa > fa) sx = pa / fa;
+    else sy = fa / pa;
+    sx *= p.scale;
+    sy *= p.scale;
+    return [sx, sy, 0.5 - sx / 2 + p.move.x, 0.5 - sy / 2 - p.move.y];
+  }
+
+  // the shutter in the units the shader wants at a render of w x h pixels
+  function shutterUniforms(s, w, h) {
+    const rx = (s.size * Math.min(w, h)) / 2;
+    return {
+      c: [s.cx, 1 - s.cy, rx, rx * DB.shutter.aspect],
+      feather: Math.max(0.5, (s.feather * Math.min(w, h)) / 1080)
+    };
+  }
+
+  // ── 2. the stack ────────────────────────────────────────────────
+
+  function ensureTargets(w, h) {
+    if (pingA && pingA.w === w && pingA.h === h) return;
+    HXA.GL.free(ctx, pingA);
+    HXA.GL.free(ctx, pingB);
+    pingA = HXA.GL.target(ctx, w, h);
+    pingB = HXA.GL.target(ctx, w, h);
+  }
+
+  // draws one plate onto 'from' into 'to'; texture is the plate's picture at this render's size
+  function drawPlate(p, i, tex, from, to, base) {
+    const gl = ctx.gl,
+      pr = ctx.plate,
+      u = pr.u;
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
+    gl.viewport(0, 0, to.w, to.h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, from.tex);
+    gl.uniform1i(u.u_dst, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(u.u_src, 1);
+    gl.uniform1i(u.u_base, i === 0 ? 1 : 0);
+    gl.uniform1i(u.u_mode, i === 0 ? 0 : DB.blendCode[p.blend]);
+    gl.uniform1f(u.u_opacity, i === 0 ? 1 : p.opacity);
+    gl.uniform4fv(u.u_place, place(p, base));
+    gl.uniform2f(u.u_frame, to.w, to.h);
+    gl.uniform1f(u.u_time, 0);
+    const s = p.shutter;
+    gl.uniform1i(u.u_shutterOn, s && s.on ? 1 : 0);
+    if (s && s.on) {
+      const su = shutterUniforms(s, to.w, to.h);
+      gl.uniform4fv(u.u_shutter, su.c);
+      gl.uniform1f(u.u_feather, su.feather);
+      gl.uniform1i(u.u_invert, s.invert ? 1 : 0);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // every visible plate, bottom first; returns the target holding the finished stack
+  function stack(w, h) {
+    ensureTargets(w, h);
+    const plates = P.state.plates,
+      base = plates[0];
+    let from = pingB,
+      to = pingA;
+    plates.forEach((p, i) => {
+      if (p.hidden && i > 0) return;
+      drawPlate(p, i, texFor(p), from, to, base);
+      [from, to] = [to, from];
+    });
+    return from;
+  }
+
+  // ── 3. the screen ───────────────────────────────────────────────
+
+  function copyOut(src, toFb, w, h, flip, crop) {
+    const gl = ctx.gl,
+      c = ctx.copy;
+    gl.useProgram(c.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, toFb);
+    gl.viewport(0, 0, w, h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, src.tex);
+    gl.uniform1i(c.u.u_src, 0);
+    gl.uniform1i(c.u.u_flip, flip ? 1 : 0);
+    gl.uniform4fv(c.u.u_crop, crop || [0, 0, 1, 1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // asks for one redraw on the next frame; many changes in one frame cost one draw
+  function request() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      draw();
+    });
+  }
+
+  function draw() {
+    if (!P.state.plates.length) return;
+    const t0 = performance.now();
+    const w = canvas.width,
+      h = canvas.height;
+    const out = stack(w, h);
+    copyOut(out, null, w, h, false);
+    HXA.Compositor.lastMs = performance.now() - t0;
+  }
+
+  // a true draw time: each draw waits for the graphics chip to finish (one pixel read back), median of ten
+  function measure() {
+    if (!P.state.plates.length) return 0;
+    const gl = ctx.gl,
+      px = new Uint8Array(4),
+      t = [];
+    for (let i = 0; i < 10; i++) {
+      const t0 = performance.now();
+      draw();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      t.push(performance.now() - t0);
+    }
+    t.sort((a, b) => a - b);
+    return t[5];
+  }
+
+  // ── 4. the full-size stack for saving ───────────────────────────
+
+  // decodes a plate's original at the size it is needed; the screen copy is never used for a save
+  async function fullTexture(p, w) {
+    const across = place(p, P.state.plates[0])[0]; // how many frame-widths this plate spans
+    const tw = Math.max(1, Math.min(p.W, ctx.maxSize, Math.ceil(w * across)));
+    let bmp = await P.decode(p.file);
+    if (bmp.width > tw) bmp = await shrink(bmp, tw);
+    const t = HXA.GL.texture(ctx, bmp);
+    if (bmp.close) bmp.close();
+    return t;
+  }
+
+  // a decoded original down to tw wide; the phone's own resizer when it has one, else a canvas
+  async function shrink(bmp, tw) {
+    const th = Math.round((bmp.height * tw) / bmp.width);
+    try {
+      const r = await createImageBitmap(bmp, { resizeWidth: tw, resizeHeight: th, resizeQuality: 'high' });
+      if (r.width === tw) {
+        bmp.close();
+        return r;
+      }
+      r.close();
+    } catch {
+      /* this phone has no resizer: the canvas does it */
+    }
+    const c = document.createElement('canvas');
+    c.width = tw;
+    c.height = th;
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, tw, th);
+    bmp.close();
+    return c;
+  }
+
+  // the stack at w x h (the base photo's frame), each plate's original loaded, used and freed in turn
+  async function stackFull(w, h) {
+    const plates = P.state.plates,
+      base = plates[0];
+    let from = HXA.GL.target(ctx, w, h),
+      to = HXA.GL.target(ctx, w, h);
+    for (let i = 0; i < plates.length; i++) {
+      const p = plates[i];
+      if (p.hidden && i > 0) continue;
+      const tex = await fullTexture(p, w);
+      drawPlate(p, i, tex, from, to, base);
+      ctx.gl.deleteTexture(tex);
+      [from, to] = [to, from];
+    }
+    HXA.GL.free(ctx, to);
+    const err = ctx.gl.getError();
+    if (err === ctx.gl.OUT_OF_MEMORY || ctx.gl.isContextLost()) {
+      HXA.GL.free(ctx, from);
+      throw new Error('graphics memory');
+    }
+    return from;
+  }
+
+  // reads w x h pixels of the stack, cropped to the frame he chose, top row first
+  function readOut(src, crop, w, h) {
+    const gl = ctx.gl,
+      t = HXA.GL.target(ctx, w, h);
+    copyOut(src, t.fb, w, h, false, crop);
+    const px = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    HXA.GL.free(ctx, t);
+    flipRows(px, w, h);
+    return px;
+  }
+
+  function flipRows(px, w, h) {
+    const row = w * 4,
+      tmp = new Uint8Array(row);
+    for (let y = 0; y < h >> 1; y++) {
+      const a = y * row,
+        b = (h - 1 - y) * row;
+      tmp.set(px.subarray(a, a + row));
+      px.copyWithin(a, b, b + row);
+      px.set(tmp, b);
+    }
+  }
+
+  HXA.Compositor = {
+    init,
+    request,
+    draw,
+    measure,
+    forget,
+    stackFull,
+    readOut,
+    free: t => HXA.GL.free(ctx, t),
+    maxSize: () => ctx.maxSize,
+    lastMs: 0
+  };
+})();

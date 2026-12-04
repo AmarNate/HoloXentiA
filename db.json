@@ -1,0 +1,173 @@
+{
+  "project": "HoloXentiA",
+  "abbrev": "HXA",
+  "pronunciation": "holoksentia (X = ks; eks acceptable)",
+  "name_meaning": "Holo reads drab and dystopian; the X is the uncomfortable sound and the connector, the bridge in the middle; Sentia is something felt and alive, its S collapsing into the X; the A carries the relief the word resolves into",
+  "credit": "Designed and directed by Nate. Built by Claude. Nate wrote no code.",
+  "phase": "alpha",
+  "locked": "2026-11-26",
+  "rulings": {
+    "2026-11-28": "casing HoloXentiA, abbreviation HXA",
+    "2026-12-04a": "Claude builds all of HXA (code, design, checks); the Gemini build split is retired",
+    "2026-12-04b": "layers (with Screen and Lighten blends) are in v1",
+    "2026-12-04c": "masks with adjustable feather are in v1; replaces the 26 Nov no-local-edits rule",
+    "2026-12-04d": "layers are a column of thin plates LEFT of the X, mirroring the effect rings on the right, opening on hold; effects run on the stacked result; a mask is a shutter attached to an effect ring or a layer"
+  },
+  "repo": "AmarNate/holoxentia (GitHub Pages, public). Not created yet on 4 Dec 2026: builds ship as zip + private mirror artifact until it exists",
+  "device_concept": {
+    "what": "a holographic projector bench",
+    "emitter": "the X, fixed at bottom centre",
+    "beam": "where the tools live, between the X and the photo; drawn as two thin edge lines only",
+    "plate": "the photo, lifted, shown whole",
+    "beam_colour": "taken from the photo's own light (warm photo, warm beam; cool photo, baby-blue beam)"
+  },
+  "devices_alpha": [
+    "iPhone 16 Pro, Chrome",
+    "iPhone 16 Pro, home-screen web app"
+  ],
+  "stage": {
+    "width": 402,
+    "height": 874,
+    "x_centre": [
+      201,
+      816
+    ],
+    "x_hit": 44,
+    "safe_top": 62,
+    "safe_bottom": 34
+  },
+  "photo_rules": {
+    "fit": "contain: always whole, never cropped",
+    "never_dimmed": true,
+    "never_covered_by_tools": true,
+    "share": "about 65% of the screen, above every tool",
+    "focus": "the photo is the focus of every screen"
+  },
+  "output_ratios": {
+    "original": null,
+    "post": "4:5 (1080x1350)",
+    "story": "9:16 (1080x1920)"
+  },
+  "export": {
+    "camera_roll": "full resolution of the original, through the iOS share sheet (Save Image)",
+    "instagram": "post 1080x1350 or story 1080x1920, through the share sheet",
+    "format": "JPEG 0.95 unless a layer carries transparency"
+  },
+  "controls": {
+    "x_position": "bottom centre, fixed",
+    "tool_bloom": "always from the X",
+    "slider": "straight line",
+    "compare": "diagonal split (two-finger diagonal drag)"
+  },
+  "blend_modes_v1": [
+    "normal",
+    "screen",
+    "lighten"
+  ],
+  "mask": {
+    "shape_first": "ellipse",
+    "feather": "smoothstep edge plus a blur, adjustable",
+    "reference": {
+      "centre": [
+        0.5,
+        0.47
+      ],
+      "blur_px_at_1080": 60
+    },
+    "invert": "yes: 'keep it off the figure' is an inverted mask"
+  },
+  "limits": {
+    "layers_max": 4,
+    "work_long_edge": 2048,
+    "export_long_edge_max": 4096,
+    "note": "α0.1: four plate rows fit the beam; 8 once the plate column is designed (round 2)"
+  },
+  "tools": {
+    "adjust": {
+      "light": [
+        "exposure",
+        "contrast",
+        "highlights",
+        "shadows",
+        "whites",
+        "blacks"
+      ],
+      "colour": [
+        "temperature",
+        "tint",
+        "vibrance",
+        "saturation",
+        "per-colour hue/sat/brightness",
+        "grading wheels",
+        "curves"
+      ],
+      "detail": [
+        "sharpening (no halos, masked)",
+        "clarity",
+        "texture"
+      ],
+      "frame": [
+        "crop",
+        "straighten",
+        "ratio"
+      ]
+    },
+    "effects": [
+      "halation",
+      "glow",
+      "grain",
+      "light leak",
+      "directional light",
+      "glitch",
+      "bokeh",
+      "chromatic aberration",
+      "vignette",
+      "fade",
+      "mono"
+    ],
+    "effects_rule": "each effect has its own options",
+    "looks": "saved stack of effects plus adjust values, one tap, with strength"
+  },
+  "building_blocks_order": [
+    "layers",
+    "blend: screen + lighten",
+    "mask with feather",
+    "rgb split with pixel offset",
+    "glow on chosen colours",
+    "zoom/radial blur with movable centre",
+    "fade with custom gray",
+    "vibrance",
+    "directional motion blur with echo trails",
+    "local dodge and burn",
+    "sharpening without halos"
+  ],
+  "fade_reference": {
+    "colour": [
+      0.26,
+      0.25,
+      0.24
+    ],
+    "opacity": 0.22,
+    "desaturate": 0.12
+  },
+  "effect_stack": {
+    "visible": true,
+    "ordered": "in the order the light passes through",
+    "reorder": "drag",
+    "remove": "flick out",
+    "rest": "folded into a small column of rings by the X (right); opens on hold"
+  },
+  "gpu": "WebGL2; every effect is texture-agnostic with a reserved u_time input so video frames can feed it in Phase 2",
+  "phase_2": "single-clip hero-shot video effects, no timeline",
+  "frame_budget_phone_fps": 28,
+  "test_kit": "kit/KIT.md (40 pictures, 4 Dec 2026); never in the public repo",
+  "look": {
+    "concept": "HXA is a hologram projected from the X; the wild part is how the light behaves",
+    "beam": "two thin edge lines only; brightest at the X, fading as they climb, bright again at the plate; shine falls outside the triangle only",
+    "plate": "lit seam along its bottom edge where the beam lands; backlight spilling round its edges; the photo itself untouched",
+    "x": "the squint-frame emitter: four tapered funnels of light from one white root, strings bending between the arms, seated in a socket with a pool of light on the bench",
+    "letters": "dot-light font Doto 900 (OFL, bundled); lit = pale core + bloom in the beam colour; unlit = beam colour at low value, no glow (lights off, never black/white)",
+    "unlit_text": "rgb(92,138,164) for the cool beam; derived from the beam colour for warm photos",
+    "approved": "2026-12-04 (board 8 v2 yes; letters ruling same evening)"
+  }
+}

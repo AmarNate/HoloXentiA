@@ -1,0 +1,172 @@
+/* HXA · export
+ * Contents:
+ *   1. the frame: original / post / story, where it sits on the photo, and the size each destination gets
+ *   2. making the file: the full-size stack, cropped, encoded as JPEG
+ *   3. handing it over: the iPhone share sheet (camera roll, Instagram), a download when there is none
+ * The share sheet only opens straight from a tap, so saving is two taps: make it, then share it.
+ */
+window.HXA = window.HXA || {};
+
+(function () {
+  'use strict';
+  const DB = HXA.DB,
+    P = HXA.Plates;
+  let ready = null; // { file, label } once a file is made and waiting for its share tap
+
+  // ── 1. the frame ────────────────────────────────────────────────
+
+  // the crop rectangle in frame units (top-left origin) for the chosen ratio, kept inside the photo
+  function cropRect() {
+    const st = P.state,
+      base = st.plates[0],
+      r = DB.ratios[st.ratio];
+    if (!r) return { x: 0, y: 0, w: 1, h: 1 };
+    const want = r[0] / r[1],
+      have = base.W / base.H;
+    const w = have > want ? want / have : 1,
+      h = have > want ? 1 : have / want;
+    const x = clamp(st.crop.x - w / 2, 0, 1 - w),
+      y = clamp(st.crop.y - h / 2, 0, 1 - h);
+    return { x, y, w, h };
+  }
+
+  function clamp(v, a, b) {
+    return Math.max(a, Math.min(b, v));
+  }
+
+  // the pixel size the chosen destination gets
+  function outSize() {
+    const st = P.state,
+      base = st.plates[0],
+      c = cropRect();
+    if (st.dest === 'instagram') {
+      const ig = DB.instagram[st.ratio];
+      if (ig) return { w: ig[0], h: ig[1] };
+      return { w: 1080, h: Math.round((1080 * (c.h * base.H)) / (c.w * base.W)) };
+    }
+    return { w: Math.round(c.w * base.W), h: Math.round(c.h * base.H) };
+  }
+
+  // ── 2. making the file ──────────────────────────────────────────
+
+  async function make(onStep) {
+    const C = HXA.Compositor,
+      c = cropRect();
+    let o = outSize(),
+      note = '';
+    const longest = Math.max(o.w / c.w, o.h / c.h);
+    if (longest > C.maxSize()) {
+      o = shrinkTo(o, c, C.maxSize());
+      note = 'graphics limit';
+    }
+    const frame = (o.w / c.w) * (o.h / c.h);
+    if (frame > DB.limits.saveFramePixels) {
+      o = scaleBy(o, Math.sqrt(DB.limits.saveFramePixels / frame));
+      note = 'saved at 24 MP';
+    }
+    let px;
+    try {
+      px = await render(o, c, onStep);
+    } catch {
+      o = shrinkTo(o, c, 4096);
+      note = 'memory: saved at 4096';
+      px = await render(o, c, onStep);
+    }
+    onStep('encoding');
+    const blob = await encode(px, o.w, o.h);
+    const file = new File([blob], fileName(), { type: 'image/jpeg' });
+    ready = { file, size: o, note };
+    return ready;
+  }
+
+  function scaleBy(o, k) {
+    return { w: Math.floor(o.w * k), h: Math.floor(o.h * k) };
+  }
+
+  function shrinkTo(o, c, longEdge) {
+    const k = longEdge / Math.max(o.w / c.w, o.h / c.h);
+    return { w: Math.round(o.w * k), h: Math.round(o.h * k) };
+  }
+
+  // the stack at the scale the output needs, then the crop read out pixel for pixel
+  async function render(o, c, onStep) {
+    const C = HXA.Compositor;
+    const fw = Math.round(o.w / c.w),
+      fh = Math.round(o.h / c.h);
+    onStep('stacking ' + fw + ' × ' + fh);
+    const full = await C.stackFull(fw, fh);
+    onStep('reading');
+    const gl = { x: c.x, y: 1 - c.y - c.h, w: c.w, h: c.h }; // the graphics chip counts rows from the bottom
+    const px = C.readOut(full, [gl.x, gl.y, gl.w, gl.h], o.w, o.h);
+    C.free(full);
+    return px;
+  }
+
+  // the phone's own encoder up to its canvas limit; past it, the bundled encoder (slower, any size)
+  async function encode(px, w, h) {
+    if (w * h <= DB.limits.canvasPixels) {
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
+      const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', DB.jpegQuality));
+      cv.width = cv.height = 0;
+      if (blob) return blob;
+    }
+    const out = window.HXA_JPEG.encode({ data: px, width: w, height: h }, Math.round(DB.jpegQuality * 100));
+    return new Blob([out.data], { type: 'image/jpeg' });
+  }
+
+  function fileName() {
+    const d = new Date(),
+      z = n => String(n).padStart(2, '0');
+    return (
+      'HXA-' +
+      d.getFullYear() +
+      z(d.getMonth() + 1) +
+      z(d.getDate()) +
+      '-' +
+      z(d.getHours()) +
+      z(d.getMinutes()) +
+      z(d.getSeconds()) +
+      '.jpg'
+    );
+  }
+
+  // ── 3. handing it over ──────────────────────────────────────────
+
+  // must run straight from a tap
+  async function share() {
+    if (!ready) return 'nothing';
+    const f = ready.file;
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try {
+        await navigator.share({ files: [f] });
+        ready = null;
+        return 'shared';
+      } catch (e) {
+        return e.name === 'AbortError' ? 'cancelled' : 'refused';
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    ready = null;
+    return 'downloaded';
+  }
+
+  HXA.Export = {
+    cropRect,
+    outSize,
+    make,
+    share,
+    isReady: () => !!ready,
+    clear: () => {
+      ready = null;
+    }
+  };
+})();
