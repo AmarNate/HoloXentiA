@@ -10,7 +10,8 @@ A hologram bench. The X at the bottom is an emitter; it throws a beam up, and th
 
 - **Whole, always.** Any ratio, contained, never cropped. It stands on the plate's bottom edge.
 - **Never dimmed, never covered.** No tool box, no fill, no glow sits on the photo. Overlays on it are lines only: the mask's dashes, the zoom centre's ring, the save frame's dashes.
-- **About 65% of the height**, the beam and the X in the rest.
+- **The photo takes the screen**: as large as it fits between the top bar and the X row. The deck is cast over its bottom when the tools are up, and pulled back into the X when they are not.
+- **Pitch black round the photo**, no glow on its edges: the finished picture is always judged against black.
 
 ## Measured from the X
 

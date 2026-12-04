@@ -1,5 +1,18 @@
 # HXA · changelog
 
+## α0.2a · 4 Dec 2026 · the photo takes the screen
+
+**Asked:** "the ui is still half a screen"; his PicsArt mock-up: the tools as a wide, shallow hologram over the bottom of the full-size photo, everything inside the triangle, retractable; "pitch black so I can see it against a black background".
+
+**Done:**
+- The photo takes the screen: as big as it fits between the top bar and the X row (about 76 % of the screen on a 9:16 photo, was about 44 %).
+- The deck: a wide, shallow sheet of light cast up from the X over the bottom of the photo. The dial, slider, value, hint, your list and the actions all live inside it. It is drawn as light only (screen): it can add light over the picture, never dim it. Letters over the photo carry a thin dark rim so they read on any picture.
+- Pull it back: swipe the deck down, or tap the X; the whole picture is there with nothing over it. Bring it back: swipe up from the X row, tap the X, or tap a section word.
+- Pitch black field; no glow round the photo.
+- Effects: hold one for earlier / later (was up / down).
+
+**Not touched:** the effects, masks, save, the manual's structure (its pages now describe the deck).
+
 ## α0.2 · 4 Dec 2026 · effects, and a bench that says what everything is
 
 **Asked:** after α0.1 on his phone: "ui is very unclear as to what is what", no effects, "I don't know what plates mean". Then: build the whole app, standard names (no renaming), lights and depth, friendly for vision and understanding; the user manual as agreed on 28 Nov.

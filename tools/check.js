@@ -225,7 +225,7 @@ async function plateMenu(p) {
   const sel = await p.evaluate(() => HXA.Plates.state.sel);
   log('tap a layer name', 'selects it', `selected index ${sel}`, sel === 1 ? 'PASS' : 'FAIL');
   await hold(p, p.locator('#beam button', { hasText: 'layer 2' }).first());
-  const menu = await p.locator('#beam .params button').allTextContents();
+  const menu = await p.locator('#beam .deckRow.menu button').allTextContents();
   log('hold a layer name', 'up / down and rename', menu.join(' / '), menu.join() === 'up,down' ? 'PASS' : 'FAIL');
   await tapText(p, 'layer 2');
   const a = await picture(p);
@@ -290,7 +290,7 @@ async function moveAndPinch(p, ctx) {
 async function reviewFixes(p) {
   await tapText(p, 'photo');
   await hold(p, p.locator('#beam button', { hasText: 'photo' }).first());
-  const baseMenu = await p.locator('#beam .params button').allTextContents(),
+  const baseMenu = await p.locator('#beam .deckRow.menu button').allTextContents(),
     right = await p.locator('#beam button', { hasText: 'hide' }).count();
   log(
     'hold the photo (bottom layer)',
@@ -405,9 +405,9 @@ async function mask(p, shot) {
     c1.cx < c0.cx && c1.cy > c0.cy ? 'PASS' : 'FAIL'
   );
   await shot('05_mask_moved');
-  await tapText(p, '‹ layer 3');
+  await tapText(p, '‹ back');
   const back = await p.evaluate(() => HXA.Plates.state.mode);
-  log('‹ name (mask open)', 'back to the layer', `mode ${back}`, back === 'layers' ? 'PASS' : 'FAIL');
+  log('‹ back (mask open)', 'back to the layer', `mode ${back}`, back === 'layers' ? 'PASS' : 'FAIL');
   await tapText(p, 'mask');
   await p.locator('#beam button', { hasText: 'tendrils' }).first().click();
   await settle(p);
@@ -416,8 +416,8 @@ async function mask(p, shot) {
   await tapText(p, 'layer 3');
   await tapText(p, 'mask');
   await tapText(p, 'remove mask');
-  const asked = await p.locator('#beam button', { hasText: 'sure? tap' }).count();
-  await tapText(p, 'sure? tap');
+  const asked = await p.locator('#beam button', { hasText: 'sure?' }).count();
+  await tapText(p, 'sure?');
   const gone = await p.evaluate(() => HXA.Plates.state.plates[2].mask),
     r = await picture(p);
   log(
@@ -461,7 +461,7 @@ async function effects(p, shot) {
       d = (100 * changedPx(none, g)) / g.length;
     seen.push(`${id} ${d.toFixed(1)}%`);
     await tapText(p, 'remove');
-    await tapText(p, 'sure? tap');
+    await tapText(p, 'sure?');
   }
   log(
     'add each effect',
@@ -513,15 +513,15 @@ async function effectOptions(p, shot, none) {
     ring >= 1 && z1.x > z0.x && z1.y < z0.y ? 'PASS' : 'FAIL'
   );
   await hold(p, p.locator('#beam button', { hasText: 'zoom blur' }).first());
-  await tapText(p, 'down');
+  await tapText(p, 'earlier');
   const order = await p.evaluate(() => HXA.Plates.state.effects.map(e => e.id).join(','));
-  log('hold an effect, down', 'it runs earlier', order, order === 'zoom,glow' ? 'PASS' : 'FAIL');
+  log('hold an effect, earlier', 'it runs earlier', order, order === 'zoom,glow' ? 'PASS' : 'FAIL');
   await hold(p, p.locator('#beam button', { hasText: 'zoom blur' }).first());
-  await tapText(p, 'down');
+  await tapText(p, 'earlier');
   await tapText(p, 'zoom blur');
   const left = await p.locator('#beam .track').count();
   log(
-    'down at the end of the list, then tap it',
+    'earlier at the start of the list, then tap it',
     'nothing moves, the tap leaves the menu (its slider is back)',
     `sliders ${left}`,
     left === 1 ? 'PASS' : 'FAIL'
@@ -537,7 +537,7 @@ async function effectOptions(p, shot, none) {
     mo.join() === 'mask,effect' && diff(m0, m1) > 0.3 ? 'PASS' : 'FAIL'
   );
   await shot('06c_effect_mask');
-  await tapText(p, '‹ zoom blur');
+  await tapText(p, '‹ back');
   const inSave = await p.evaluate(async () => {
     const C = HXA.Compositor,
       read = async () => {
@@ -616,6 +616,10 @@ async function readable(p, shot) {
           const cut = [...document.querySelectorAll('#beam .word')].filter(
             w => !w.closest('.dial') && w.offsetParent && w.scrollWidth > w.clientWidth + 1
           );
+          // a row of words that runs past its own width would have to be scrolled to be read: that counts as cut
+          document.querySelectorAll('#beam .deckRow').forEach(r => {
+            if (r.scrollWidth > r.clientWidth + 1) cut.push({ textContent: '[row ' + r.textContent + ']' });
+          });
           const h = document.getElementById('hintLine');
           let out = 0;
           if (h) {
@@ -639,7 +643,7 @@ async function readable(p, shot) {
   await tapText(p, 'cancel');
   await tapText(p, 'mask');
   await look('mask');
-  await tapText(p, '‹ ');
+  await tapText(p, '‹ back');
   await p.locator('#save').click();
   await settle(p);
   await look('save');
@@ -688,20 +692,39 @@ async function chrome(p, shot) {
       ? 'PASS'
       : 'FAIL'
   );
+  const pull = await p.evaluate(() => [HXA.Light.L.deckTop, HXA.Light.L.xY, HXA.Light.L.s]);
+  const swipe = async (x, y0, y1) => {
+    await p.mouse.move(x * pull[2], y0 * pull[2]);
+    await p.mouse.down();
+    for (let i = 1; i <= 6; i++) await p.mouse.move(x * pull[2], (y0 + ((y1 - y0) * i) / 6) * pull[2]);
+    await p.mouse.up();
+    await settle(p);
+  };
+  await swipe(40, pull[0] + 24, pull[0] + 100);
+  const down = await p.evaluate(() => [HXA.Plates.state.mode, document.querySelectorAll('#beam button').length]);
+  await swipe(233, pull[1] - 6, pull[1] - 90);
+  const up = await p.evaluate(() => HXA.Plates.state.mode);
+  log(
+    'swipe the deck down, then up from the X',
+    'down: the deck goes back into the X, the photo is clear; up: it comes back',
+    `down ${down.join('/')} controls, up ${up}`,
+    down[0] === 'closed' && down[1] === 0 && up === 'layers' ? 'PASS' : 'FAIL'
+  );
   const re = await p.evaluate(() => HXA.Plates.state.mode);
-  const overlap = await p.evaluate(() => {
-    const ph = document.getElementById('plate').getBoundingClientRect();
-    return [...document.querySelectorAll('#beam button, #beam .track')].filter(e => {
-      const r = e.getBoundingClientRect();
-      return r.bottom > ph.top && r.top < ph.bottom && r.right > ph.left && r.left < ph.right;
-    }).length;
+  const outside = await p.evaluate(() => {
+    // every control sits inside the deck (from its top edge down to the X), never higher on the photo
+    const k = HXA.Light.L.s,
+      top = HXA.Light.L.deckTop * k;
+    return [...document.querySelectorAll('#beam button, #beam .track')].filter(e => e.getBoundingClientRect().top < top - 1).length;
   });
   log(
-    'nothing covers the photo',
-    'no control box on the photo, in the layers section',
-    `${overlap} overlapping`,
-    overlap === 0 ? 'PASS' : 'FAIL'
+    'the deck holds every control',
+    'nothing above the deck: the rest of the photo stays clear',
+    `${outside} above the deck`,
+    outside === 0 ? 'PASS' : 'FAIL'
   );
+  const blend = await p.evaluate(() => getComputedStyle(document.getElementById('deckLight')).mixBlendMode);
+  log('the deck is light only', 'drawn as screen over the photo: it can add light, never dim', blend, blend === 'screen' ? 'PASS' : 'FAIL');
   log(
     'photo never dimmed',
     'photo pixels identical with tools open and closed',
@@ -716,6 +739,7 @@ async function save(p, shot) {
   const g = await p.locator('#over rect').count(),
     v = await p.locator('#valueLine').textContent();
   log('save', 'opens save in the beam, post guide on the photo', `${g} guide, readout "${v}"`, g === 1 && /×/.test(v) ? 'PASS' : 'FAIL');
+  await p.waitForTimeout(1500); // the test machine draws in software: let the frame land before the picture is taken
   await shot('07_save_post');
   await dialTo(p, '9:16 story');
   const vs = await p.locator('#valueLine').textContent();

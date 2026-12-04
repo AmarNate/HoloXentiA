@@ -39,6 +39,7 @@ window.HXA = window.HXA || {};
     $('pick').addEventListener('change', e => loadFiles(e.target.files, true));
     $('add').addEventListener('change', e => loadFiles(e.target.files, false));
     HXA.Touch.init();
+    raiseBySwipe();
     window.addEventListener('resize', () => changed('layout'));
     $('plate').addEventListener('webglcontextlost', e => e.preventDefault());
     $('plate').addEventListener('webglcontextrestored', () => HXA.Compositor.restore());
@@ -52,6 +53,28 @@ window.HXA = window.HXA || {};
       return;
     }
     setMode(P.state.mode === 'closed' ? lastSection : 'closed');
+  }
+
+  // the deck by hand: a mostly-downward swipe that starts anywhere on the deck pulls it back into the X; with the deck
+  // down, a swipe up from the X's row brings it back (the X and the section words do the same by tap)
+  function raiseBySwipe() {
+    let start = null;
+    document.addEventListener('pointerdown', e => {
+      const L = Li.L,
+        y = e.clientY / L.s,
+        open = P.state.mode !== 'closed';
+      start = null;
+      if (!P.state.plates.length || !$('guide').hidden) return;
+      if (open ? y > L.deckTop && y < L.deckBottom : y > L.xY - 50) start = { x: e.clientX, y: e.clientY, open };
+    });
+    document.addEventListener('pointerup', e => {
+      if (!start) return;
+      const dx = Math.abs(e.clientX - start.x) / Li.L.s,
+        dy = (e.clientY - start.y) / Li.L.s;
+      if (start.open && dy > 50 && dy > dx * 1.5) setMode('closed');
+      else if (!start.open && -dy > 36) setMode(lastSection);
+      start = null;
+    });
   }
 
   // the four sections around the X, always there: the one open is lit

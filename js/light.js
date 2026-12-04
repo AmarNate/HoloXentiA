@@ -2,7 +2,8 @@
  * Contents:
  *   1. the layout: the stage scaled to the phone, the X, the plate and the rows, all measured from the X
  *   2. the colour: the photo's light into the lamps (CSS variables)
- *   3. the light layer: the beam (two lines, shine outside only), the plate's backlight and seam, the spark
+ *   3. the light: the deck (a wide, shallow hologram cast up from the X over the photo, light only), the spark;
+ *      round the photo the field is pitch black, so the picture is always judged against black (his ruling, 4 Dec)
  *   4. the X (the squint-frame emitter)
  */
 window.HXA = window.HXA || {};
@@ -28,6 +29,8 @@ window.HXA = window.HXA || {};
     L.xY = H - Math.max(DB.x.fromBottom, safeBottom + 24);
     L.topY = Math.max(safeTop, 6);
     L.plateBottom = L.xY - DB.plateGap;
+    L.deckTop = L.xY - DB.deck.height;
+    L.deckBottom = L.xY - DB.deck.bottomInset;
     L.plateTop = L.topY + 44;
     plateRect();
     const st = document.getElementById('stage');
@@ -51,12 +54,12 @@ window.HXA = window.HXA || {};
     L.plate = { x: (DB.stage.width - w) / 2, y: L.plateBottom - h, w, h };
   }
 
-  // a point on the left or right beam edge at height y
+  // a point on the left or right edge of the deck at height y: the full width at its top, the X's width at its base
   function edgeX(side, y) {
-    const ax = side < 0 ? L.xC - 4 : L.xC + 4,
-      ay = L.xY - 16;
-    const bx = side < 0 ? L.plate.x : L.plate.x + L.plate.w;
-    return ax + ((bx - ax) * (ay - y)) / (ay - L.plateBottom);
+    const d = DB.deck,
+      top = side < 0 ? d.sideInset : DB.stage.width - d.sideInset,
+      base = L.xC + side * d.baseHalf;
+    return base + ((top - base) * (L.deckBottom - y)) / (L.deckBottom - L.deckTop);
   }
 
   // ── 2. the colour ───────────────────────────────────────────────
@@ -78,91 +81,64 @@ window.HXA = window.HXA || {};
     return e;
   }
 
+  // the socket under the X on the field; the deck on its own layer above the photo, light only (screen)
   function drawLight(open) {
-    const svg = document.getElementById('light');
-    svg.setAttribute('width', 402);
-    svg.setAttribute('height', L.H);
-    svg.innerHTML = '';
+    const svg = document.getElementById('light'),
+      deck = document.getElementById('deckLight');
+    [svg, deck].forEach(v => {
+      v.setAttribute('width', 402);
+      v.setAttribute('height', L.H);
+      v.innerHTML = '';
+    });
     const B = 'rgb(' + (P.state.colour || HXA.Plates.lamps(DB.beamCool)).beam.join(',') + ')';
-    defs(svg, B);
-    if (open && P.state.plates.length) beam(svg, B);
+    defs(svg);
     socket(svg, B);
+    if (open && P.state.plates.length) drawDeck(deck, B);
   }
 
-  function defs(svg, B) {
-    const d = el('defs', {}, svg),
-      p = L.plate,
-      ax = L.xC,
-      ay = L.xY - 16;
-    const cp = el('clipPath', { id: 'outside' }, d);
+  function defs(svg) {
+    const d = el('defs', {}, svg);
+    const f2 = el('filter', { id: 'soft2', x: '-50%', y: '-50%', width: '200%', height: '200%' }, d);
+    el('feGaussianBlur', { stdDeviation: 2.2 }, f2);
+  }
+
+  // the deck: a faint sheet of light, two edges brightest at the X, a lit top lip with a handle to pull it down
+  function drawDeck(svg, B) {
+    const T = L.deckTop,
+      D = L.deckBottom,
+      l = edgeX(-1, T),
+      r = edgeX(1, T),
+      bl = edgeX(-1, D),
+      br = edgeX(1, D);
+    const d = el('defs', {}, svg);
+    const f = el('filter', { id: 'deckSoft', x: '-50%', y: '-50%', width: '200%', height: '200%' }, d);
+    el('feGaussianBlur', { stdDeviation: 6 }, f);
+    const g = el('linearGradient', { id: 'deckFill', x1: 0, y1: 0, x2: 0, y2: 1 }, d);
+    el('stop', { offset: 0, 'stop-color': B, 'stop-opacity': 0.16 }, g);
+    el('stop', { offset: 0.55, 'stop-color': B, 'stop-opacity': 0.05 }, g);
+    el('stop', { offset: 1, 'stop-color': B, 'stop-opacity': 0.12 }, g);
+    const edges = `M${bl} ${D}L${l} ${T}M${br} ${D}L${r} ${T}`;
+    el('path', { d: `M${l} ${T}L${r} ${T}L${br} ${D}L${bl} ${D}Z`, fill: 'url(#deckFill)' }, svg);
+    el('path', { d: edges, stroke: B, 'stroke-opacity': 0.35, 'stroke-width': 14, fill: 'none', filter: 'url(#deckSoft)' }, svg);
+    el('path', { d: edges, stroke: B, 'stroke-width': 0.9, fill: 'none' }, svg);
+    el('path', { d: `M${l} ${T + 0.5}H${r}`, stroke: 'var(--core)', 'stroke-opacity': 0.55, 'stroke-width': 1 }, svg);
+    el('path', { d: `M${l + 4} ${T + 2}H${r - 4}`, stroke: B, 'stroke-opacity': 0.3, 'stroke-width': 3, filter: 'url(#deckSoft)' }, svg);
     el(
       'path',
       {
-        'clip-rule': 'evenodd',
-        d: `M0 0H402V${L.H}H0Z M${ax - 4} ${ay}L${p.x} ${L.plateBottom}L${p.x + p.w} ${L.plateBottom}L${ax + 4} ${ay}Z`
+        d: `M${L.xC - 22} ${T + 6}H${L.xC + 22}`,
+        stroke: 'var(--core)',
+        'stroke-opacity': 0.55,
+        'stroke-width': 2,
+        'stroke-linecap': 'round'
       },
-      cp
+      svg
     );
-    const f1 = el('filter', { id: 'soft', x: '-50%', y: '-50%', width: '200%', height: '200%' }, d);
-    el('feGaussianBlur', { stdDeviation: 7 }, f1);
-    const f2 = el('filter', { id: 'soft2', x: '-50%', y: '-50%', width: '200%', height: '200%' }, d);
-    el('feGaussianBlur', { stdDeviation: 2.2 }, f2);
-    gradient(d, 'edgeL', ax - 4, ay, p.x, L.plateBottom, B);
-    gradient(d, 'edgeR', ax + 4, ay, p.x + p.w, L.plateBottom, B);
-    const lip = el('linearGradient', { id: 'lip', x1: p.x, y1: 0, x2: p.x + p.w, y2: 0, gradientUnits: 'userSpaceOnUse' }, d);
-    el('stop', { offset: 0, 'stop-color': B, 'stop-opacity': 0.15 }, lip);
-    el('stop', { offset: 0.5, 'stop-color': 'var(--core)', 'stop-opacity': 0.95 }, lip);
-    el('stop', { offset: 1, 'stop-color': B, 'stop-opacity': 0.15 }, lip);
-  }
-
-  // brightest at the X, fading as it climbs, bright again where it meets the plate
-  function gradient(d, id, x1, y1, x2, y2, B) {
-    const g = el('linearGradient', { id, x1, y1, x2, y2, gradientUnits: 'userSpaceOnUse' }, d);
-    [
-      [0, 0.95],
-      [0.55, 0.45],
-      [1, 0.8]
-    ].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': B, 'stop-opacity': a }, g));
-  }
-
-  function beam(svg, B) {
-    const p = L.plate,
-      ax = L.xC,
-      ay = L.xY - 16,
-      by = L.plateBottom;
-    const edges = `M${ax - 4} ${ay}L${p.x} ${by}M${ax + 4} ${ay}L${p.x + p.w} ${by}`;
-    const out = el('g', { 'clip-path': 'url(#outside)' }, svg);
-    el(
-      'rect',
-      { x: p.x, y: p.y, width: p.w, height: p.h, fill: 'none', stroke: B, 'stroke-opacity': 0.3, 'stroke-width': 30, filter: 'url(#soft)' },
-      out
-    );
-    el(
-      'rect',
-      {
-        x: p.x,
-        y: p.y,
-        width: p.w,
-        height: p.h,
-        fill: 'none',
-        stroke: B,
-        'stroke-opacity': 0.35,
-        'stroke-width': 6,
-        filter: 'url(#soft2)'
-      },
-      out
-    );
-    el('path', { d: edges, stroke: B, 'stroke-opacity': 0.32, 'stroke-width': 22, fill: 'none', filter: 'url(#soft)' }, out);
-    el('path', { d: edges, stroke: B, 'stroke-opacity': 0.45, 'stroke-width': 5, fill: 'none', filter: 'url(#soft2)' }, out);
-    el('path', { d: `M${ax - 4} ${ay}L${p.x} ${by}`, stroke: 'url(#edgeL)', 'stroke-width': 0.8, fill: 'none' }, svg);
-    el('path', { d: `M${ax + 4} ${ay}L${p.x + p.w} ${by}`, stroke: 'url(#edgeR)', 'stroke-width': 0.8, fill: 'none' }, svg);
-    el('path', { d: `M${p.x} ${by - 0.5}L${p.x + p.w} ${by - 0.5}`, stroke: B, 'stroke-opacity': 0.22, 'stroke-width': 3 }, svg);
-    el('path', { d: `M${p.x} ${by - 0.5}L${p.x + p.w} ${by - 0.5}`, stroke: 'url(#lip)', 'stroke-width': 1 }, svg);
     el(
       'path',
       {
         class: 'spark',
-        d: `M${ax - 4} ${ay}L${p.x} ${by}`,
+        d: `M${bl} ${D}L${l} ${T}`,
         stroke: 'var(--core)',
         'stroke-width': 1,
         'stroke-linecap': 'round',
@@ -173,19 +149,6 @@ window.HXA = window.HXA || {};
       },
       svg
     );
-    nodes(svg, B);
-  }
-
-  // the lit points where each row meets the beam
-  function nodes(svg, B) {
-    (L.nodes || []).forEach(n => {
-      const x = edgeX(n.side, n.y);
-      if (n.on) {
-        el('circle', { cx: x, cy: n.y, r: 6, fill: B, 'fill-opacity': 0.18 }, svg);
-        el('circle', { cx: x, cy: n.y, r: 4.2, fill: 'none', stroke: 'var(--core)', 'stroke-width': 1.2 }, svg);
-        el('circle', { cx: x, cy: n.y, r: 1.5, fill: 'var(--core)' }, svg);
-      } else el('circle', { cx: x, cy: n.y, r: 2, fill: B, 'fill-opacity': 0.7 }, svg);
-    });
   }
 
   // the bench under the X catches the emitter

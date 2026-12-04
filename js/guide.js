@@ -17,20 +17,20 @@ window.HXA = window.HXA || {};
   const PAGES = [
     [
       'the bench',
-      'HXA is a hologram bench. The X at the bottom is an emitter: it throws a beam up, and the beam lifts your photo as a plate of light.',
-      'Tap the X to open or close the tools. The four words around it are the sections: adjust, layers, effects, looks. Tap one to open it. The open one is lit. back closes what is open, save makes the file, guide opens this manual.',
-      'Every tool lives in the beam, under the photo, so nothing ever covers or dims the picture you are working on. The letters are lights: lit when in use, switched off when not. Their colour comes from your photo.'
+      'HXA is a hologram bench. Your photo takes the screen, on pitch black. The X at the bottom is an emitter: it casts the deck, a wide sheet of light, up over the bottom of the photo.',
+      'Tap the X, or a section word, to cast the deck up: adjust, layers, effects, looks. Swipe the deck down (or tap the X) and it goes back into the X, so the whole picture is there. Swipe up from the X row to bring it back. back closes what is open, save makes the file, guide opens this manual.',
+      'The deck is light only: it can add light over the photo, never dim it, and when it is down nothing is over your picture at all. The field is pitch black so the finished picture is always judged against black. The letters are lights: lit when in use, switched off when not, in your photo\u2019s colour.'
     ],
     [
-      'how the beam reads',
-      'Every open section reads the same way, top to bottom.',
-      'The row right under the photo is a dial: the option in use is lit in the middle. Swipe it, or tap a name you can see. Under it is the slider for that option, then its value, then a short hint saying what it does. Down the left edge: your list (layers or effects). Down the right edge: what you can do with the one selected.',
+      'how the deck reads',
+      'Every section reads the same way, top to bottom.',
+      'The top row is a dial: the option in use is lit in the middle. Swipe it, or tap a name you can see. Under it is the slider for that option, then its value, then a short hint saying what it does. Then your list (layers or effects), and under that what you can do with the one selected.',
       'One pattern everywhere, so you learn it once.'
     ],
     [
       'layers',
       'A layer is a picture stacked on your photo: particles, tendrils, a texture, a second shot. Your first photo is the bottom layer, the frame everything sits on.',
-      'Tap + layer and pick one or more pictures (you can also pick the photo and its layers together at the start). Layers are listed down the left, top layer first; tap one to select it. With a layer selected, drag on the photo to move it and pinch to size it. hide and remove are on the right (remove asks once more). Hold a layer for up, down and rename.',
+      'Tap + layer and pick one or more pictures (you can also pick the photo and its layers together at the start). Your layers are listed in a row, the photo first, each next one stacked on top; tap one to select it. With a layer selected, drag on the photo to move it and pinch to size it. hide and remove sit under the list (remove asks once more). Hold a layer for up, down and rename.',
       'Your phone apps make you flatten and re-import. Here the stack stays live, and every layer keeps its own blend, opacity and mask.'
     ],
     [
@@ -48,7 +48,7 @@ window.HXA = window.HXA || {};
     [
       'effects',
       'What the light does to the whole stack: glow, rgb split, zoom blur, motion blur, fade, vibrance, sharpen.',
-      'Tap + effect. A dial of every effect opens; swipe to read each hint, then tap add. Your effects are listed down the left in the order the light passes through: the bottom one runs first, the top one last. Hold one for up and down. Each effect has its own options on the dial, and its own mask.',
+      'Tap + effect. A dial of every effect opens; swipe to read each hint, then tap add. Your effects are listed in a row in the order the light passes through: left runs first, right runs last. Hold one for earlier and later. Each effect has its own options on the dial, and its own mask.',
       'Effects run on the finished layers, so a glow lights the particles and the figure together, the way real light would.'
     ],
     [

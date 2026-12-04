@@ -5,13 +5,16 @@
 window.HXA = window.HXA || {};
 
 HXA.DB = {
-  version: 'α0.2',
+  version: 'α0.2a',
   stage: { width: 402, height: 874 },
   // the X, measured from the bottom of the screen; the beam and every row hang off it
   x: { fromBottom: 58 },
   // rows in the beam, measured down from the plate's bottom edge
-  rows: { params: 22, slider: 56, value: 68, hint: 86, list: [62, 106, 150, 194] },
-  plateGap: 260, // from the X up to the plate's bottom edge
+  // the deck: a wide, shallow hologram cast up from the X over the bottom of the photo (his mock-up, 4 Dec 2026);
+  // rows are measured down from its top edge
+  deck: { height: 196, bottomInset: 26, sideInset: 10, baseHalf: 110 },
+  rows: { params: 14, slider: 44, value: 56, hint: 74, list: 98, actions: 124 },
+  plateGap: 30, // from the X up to the photo's bottom edge: the photo takes the screen
   plateSide: 14, // the plate never comes closer than this to the screen's sides
   // the blends in the order the dial turns: darkening, lightening, contrast, difference, colour components
   blends: [
