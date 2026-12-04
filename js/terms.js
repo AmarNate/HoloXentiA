@@ -39,7 +39,6 @@ window.HXA = window.HXA || {};
     mask: ['mask', 'only inside the oval · drag the ring'],
     'mask.size': ['size', 'how big the oval is'],
     'mask.feather': ['feather', 'how soft the oval edge is'],
-    'mask.invert': ['invert', 'shows it only outside the oval instead'],
 
     // the effects and their options
     rgbsplit: ['rgb split', 'red and blue slide apart'],
@@ -77,8 +76,5 @@ window.HXA = window.HXA || {};
 
   const name = id => (W[id] ? W[id][0] : id);
   const hint = id => (W[id] ? W[id][1] : '');
-  // a shown name back to its id (the dial hands back the word it settled on)
-  const idOf = (shown, ids) => ids.find(id => name(id) === shown) || shown;
-
-  HXA.Terms = { name, hint, idOf, all: W };
+  HXA.Terms = { name, hint };
 })();

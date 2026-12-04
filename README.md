@@ -5,7 +5,7 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 **Designed and directed by Nate. Built by Claude. Nate wrote no code.**
 
 - Open it on the iPhone in Chrome, or add it to the home screen (Share → Add to Home Screen) to run it as an app.
-- Hold the X for the guide.
+- Tap guide at the top (or hold the X) for the manual: a page per part, and a spot for your notes.
 
 ## The folder
 
@@ -13,15 +13,17 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 |---|---|
 | `index.html` | the page |
 | `css/hxa.css` | the look: lamps, bench, beam rows |
-| `js/db.js` | the locked numbers the build reads |
-| `js/gl.js` | the graphics chip: shaders, textures |
-| `js/plates.js` | the plates, loading photos, the colour read from the photo |
-| `js/compositor.js` | stacking the plates: blends, opacity, shutter |
+| `js/db.js` | the locked numbers the build reads, the effects and their options |
+| `js/terms.js` | every name in the app with its one-line hint |
+| `js/gl.js` | the graphics chip: the layer shader, textures |
+| `js/fx.js` | the effects: one shader each, run on the finished layers |
+| `js/plates.js` | the layers and effects state, loading photos, the colour read from the photo |
+| `js/compositor.js` | stacking the layers (blends, opacity, masks), then the effects; the full-size save |
 | `js/export.js` | save: the frame, the file, the share sheet |
 | `js/light.js` | the layout and the light: beam, backlight, the X |
-| `js/beam.js` | the rows in the beam |
-| `js/touch.js` | hands on the photo; the shutter and frame lines |
-| `js/guide.js` | the guide and the notes spot |
+| `js/beam.js` | the rows in the beam: dials, sliders, hints, lists |
+| `js/touch.js` | hands on the photo; the mask, zoom centre and frame lines |
+| `js/guide.js` | the manual and the notes spot |
 | `js/app.js` | what happens when he presses something |
 | `js/vendor/jpeg-encoder.js` | saves photos bigger than the iPhone canvas limit (BSD licence) |
 | `fonts/` | Doto, the dot-light letters (open licence) |

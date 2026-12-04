@@ -12,9 +12,12 @@
     "2026-12-04b": "layers (with Screen and Lighten blends) are in v1",
     "2026-12-04c": "masks with adjustable feather are in v1; replaces the 26 Nov no-local-edits rule",
     "2026-12-04d": "layers are a column of thin plates LEFT of the X, mirroring the effect rings on the right, opening on hold; effects run on the stacked result; a mask is a shutter attached to an effect ring or a layer",
-    "2026-12-04e": "the base plate is always drawn as the frame (unmoved, unsized, unblended); every plate keeps its own settings when it passes through the base"
+    "2026-12-04e": "the base plate is always drawn as the frame (unmoved, unsized, unblended); every plate keeps its own settings when it passes through the base",
+    "2026-12-04f": "no invented names: plates are layers, the shutter is the mask; standard tool names, no second naming set; a hint line on every control",
+    "2026-12-04g": "the four sections (adjust, layers, effects, looks) stay around the X as lamps, layers left and effects right; guide at the top; the in-app manual per the 28 Nov ruling",
+    "2026-12-04h": "build the whole photo side in drops: α0.2 effects (rgb split, glow, zoom blur, motion blur with echoes, fade, vibrance, sharpen) with masks; α0.3 adjust, dodge and burn, looks; α0.4 the rest of the effects"
   },
-  "repo": "AmarNate/holoxentia (GitHub Pages, public). Not created yet on 4 Dec 2026: builds ship as zip + private mirror artifact until it exists",
+  "repo": "AmarNate/HoloXentiA (GitHub Pages, public): https://amarnate.github.io/HoloXentiA/ (the path is case-sensitive)",
   "device_concept": {
     "what": "a holographic projector bench",
     "emitter": "the X, fixed at bottom centre",

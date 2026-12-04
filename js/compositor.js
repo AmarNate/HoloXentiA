@@ -68,7 +68,7 @@ window.HXA = window.HXA || {};
   }
 
   // draws one plate onto 'from' into 'to'; texture is the plate's picture at this render's size
-  function drawPlate(p, i, tex, from, to, base) {
+  function drawPlate(p, i, tex, from, to, base, srcFlip) {
     const gl = ctx.gl,
       pr = ctx.plate,
       u = pr.u;
@@ -89,6 +89,7 @@ window.HXA = window.HXA || {};
     gl.uniform1f(u.u_time, 0);
     const s = p.mask;
     gl.uniform1i(u.u_shutterOn, s && s.on ? 1 : 0);
+    gl.uniform1i(u.u_srcFlip, srcFlip ? 1 : 0);
     if (s && s.on) {
       const su = maskUniforms(s, to.w, to.h);
       gl.uniform4fv(u.u_shutter, su.c);
@@ -174,9 +175,11 @@ window.HXA = window.HXA || {};
     const tw = Math.max(1, Math.min(p.W, ctx.maxSize, Math.ceil(w * across)));
     let bmp = await P.decode(p.file);
     if (bmp.width > tw) bmp = await shrink(bmp, tw);
+    // a canvas uploads upright; an ImageBitmap may arrive upside down (the browser is asked once, see gl.js)
+    const flip = typeof ImageBitmap !== 'undefined' && bmp instanceof ImageBitmap && !(await HXA.GL.bitmapFlips(ctx));
     const t = HXA.GL.texture(ctx, bmp);
     if (bmp.close) bmp.close();
-    return t;
+    return { t, flip };
   }
 
   // a decoded original down to tw wide; the phone's own resizer when it has one, else a canvas
@@ -215,8 +218,8 @@ window.HXA = window.HXA || {};
       for (let i = 0; i < plates.length; i++) {
         const p = plates[i];
         if (p.hidden && i > 0) continue;
-        const tex = await fullTexture(p, w);
-        drawPlate(p, i, tex, from, to, base);
+        const { t: tex, flip } = await fullTexture(p, w);
+        drawPlate(p, i, tex, from, to, base, flip);
         ctx.gl.deleteTexture(tex);
         HXA.GL.healthy(ctx, null, null);
         [from, to] = [to, from];

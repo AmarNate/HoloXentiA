@@ -516,6 +516,16 @@ async function effectOptions(p, shot, none) {
   await tapText(p, 'down');
   const order = await p.evaluate(() => HXA.Plates.state.effects.map(e => e.id).join(','));
   log('hold an effect, down', 'it runs earlier', order, order === 'zoom,glow' ? 'PASS' : 'FAIL');
+  await hold(p, p.locator('#beam button', { hasText: 'zoom blur' }).first());
+  await tapText(p, 'down');
+  await tapText(p, 'zoom blur');
+  const left = await p.locator('#beam .track').count();
+  log(
+    'down at the end of the list, then tap it',
+    'nothing moves, the tap leaves the menu (its slider is back)',
+    `sliders ${left}`,
+    left === 1 ? 'PASS' : 'FAIL'
+  );
   const m0 = await picture(p);
   await tapText(p, 'mask');
   const m1 = await picture(p),
@@ -549,6 +559,42 @@ async function effectOptions(p, shot, none) {
     'the full-size render carries the effects',
     `mean red ${inSave.map(x => x.toFixed(1)).join(' with / without ')}`,
     Math.abs(inSave[0] - inSave[1]) > 0.5 ? 'PASS' : 'FAIL'
+  );
+  const match = await p.evaluate(async () => {
+    // the saved render at the screen's size against the screen itself, upright and turned over
+    const C = HXA.Compositor,
+      cv = document.getElementById('plate'),
+      gl = cv.getContext('webgl2'),
+      w = cv.width,
+      h = cv.height;
+    C.draw();
+    const scr = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, scr);
+    const t = await C.stackFull(w, h),
+      sav = C.readOut(t, [0, 0, 1, 1], w, h);
+    C.free(t);
+    let up = 0,
+      over = 0,
+      n = 0;
+    for (let y = 0; y < h; y += 7)
+      for (let x = 0; x < w; x += 7) {
+        const s = ((h - 1 - y) * w + x) * 4, // the screen reads bottom row first, the save top row first
+          v = (y * w + x) * 4,
+          o = ((h - 1 - y) * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          up += Math.abs(scr[s + c] - sav[v + c]);
+          over += Math.abs(scr[s + c] - sav[o + c]);
+        }
+        n += 3;
+      }
+    return [up / n, over / n];
+  });
+  log(
+    'the saved file matches the screen',
+    'same picture, same way up, effects and masks where they were',
+    `mean difference ${match[0].toFixed(2)} (turned over it would be ${match[1].toFixed(1)})`,
+    match[0] < 4 && match[1] > match[0] * 2 ? 'PASS' : 'FAIL'
   );
   const ms = await p.evaluate(() => HXA.Compositor.measure());
   log(

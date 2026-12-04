@@ -239,7 +239,8 @@ window.HXA = window.HXA || {};
     root.appendChild(b);
   }
 
-  // a row that asks once more before it does something that cannot be undone
+  // a row that asks once more before it does something that cannot be undone; armed on the thing itself, so it
+  // never carries over to another layer, effect or mask
   function sure(side, i, text, key, act, label) {
     const on = armed && armed.key === key && Date.now() - armed.at < 3000;
     return sideRow(
@@ -293,7 +294,10 @@ window.HXA = window.HXA || {};
         p.name,
         on,
         sub,
-        () => HXA.App.select(i),
+        () => {
+          if (actionsFor === i) actionsFor = -1; // a tap on the held layer leaves its menu
+          HXA.App.select(i);
+        },
         () => {
           actionsFor = i;
           HXA.App.select(i);
@@ -334,7 +338,7 @@ window.HXA = window.HXA || {};
         null,
         'Hide or show'
       );
-      sure(1, 3, 'remove', 'layer' + st.sel, () => HXA.App.plateAction(st.sel, 'remove'), 'Remove this layer');
+      sure(1, 3, 'remove', p, () => HXA.App.plateAction(st.sel, 'remove'), 'Remove this layer');
     } else if (st.plates.length === 1) sure(1, 3, 'new photo', 'restart', () => HXA.App.startOver(), 'Start over with a new photo');
   }
 
@@ -366,7 +370,10 @@ window.HXA = window.HXA || {};
         T.name(e.id),
         on,
         sub,
-        () => HXA.App.selectEffect(i),
+        () => {
+          if (actionsFor === 100 + i) actionsFor = -1;
+          HXA.App.selectEffect(i);
+        },
         () => {
           actionsFor = 100 + i;
           HXA.App.selectEffect(i);
@@ -413,7 +420,7 @@ window.HXA = window.HXA || {};
       null,
       'Hide or show'
     );
-    sure(1, 3, 'remove', 'fx' + st.fxSel, () => HXA.App.effectAction(st.fxSel, 'remove'), 'Remove this effect');
+    sure(1, 3, 'remove', e, () => HXA.App.effectAction(st.fxSel, 'remove'), 'Remove this effect');
   }
 
   // ── 4. the picker ───────────────────────────────────────────────
@@ -449,7 +456,7 @@ window.HXA = window.HXA || {};
     else effectList(true);
     sideRow(1, 0, '‹ ' + (st.maskOf === 'layer' ? owner.name : T.name(owner.id)), false, null, () => HXA.App.closeMask(), null, 'Back');
     sideRow(1, 1, 'invert', m.invert, null, () => HXA.App.toggleInvert(), null, 'Invert the mask');
-    sure(1, 2, 'remove mask', 'mask', () => HXA.App.removeShutter(), 'Remove the mask');
+    sure(1, 2, 'remove mask', m, () => HXA.App.removeShutter(), 'Remove the mask');
   }
 
   // ── 6. save ─────────────────────────────────────────────────────

@@ -37,7 +37,7 @@ HXA.DB = {
   // four rows fit each edge of the beam: four layers, four effects for now
   limits: { plates: 4, effects: 4, workLongEdge: 2048, canvasPixels: 16777216, saveFramePixels: 25000000 },
   // the mask: an oval on the photo; the layer or effect it sits on lands only inside it (or only outside, inverted)
-  shutter: { cx: 0.5, cy: 0.47, size: 0.42, aspect: 1.45, featherAt1080: 60, params: ['size', 'feather', 'invert'] },
+  shutter: { cx: 0.5, cy: 0.47, size: 0.42, aspect: 1.45, featherAt1080: 60 },
   // the four sections around the X; layers and effects sit nearest it (ruling 2026-12-04d), x on the 402 stage
   sections: [
     ['adjust', 34],
@@ -57,9 +57,9 @@ HXA.DB = {
     glow: {
       p: [
         ['colour', 0, 360, 300, 'hue'],
-        ['range', 10, 360, 60, 'deg'],
-        ['strength', 0, 200, 80, '%'],
-        ['size', 4, 160, 40, 'px']
+        ['range', 10, 360, 90, 'deg'],
+        ['strength', 0, 200, 140, '%'],
+        ['size', 4, 160, 50, 'px']
       ]
     },
     zoom: {
@@ -80,9 +80,9 @@ HXA.DB = {
     vibrance: { p: [['amount', -100, 100, 40, '%']] },
     motion: {
       p: [
-        ['length', 0, 300, 60, 'px'],
+        ['length', 0, 300, 40, 'px'],
         ['direction', 0, 360, 0, 'deg'],
-        ['echoes', 0, 6, 3, 'x'],
+        ['echoes', 0, 6, 2, 'x'],
         ['trail', 0, 100, 55, '%']
       ]
     },

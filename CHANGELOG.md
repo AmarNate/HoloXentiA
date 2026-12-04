@@ -1,5 +1,29 @@
 # HXA · changelog
 
+## α0.2 · 4 Dec 2026 · effects, and a bench that says what everything is
+
+**Asked:** after α0.1 on his phone: "ui is very unclear as to what is what", no effects, "I don't know what plates mean". Then: build the whole app, standard names (no renaming), lights and depth, friendly for vision and understanding; the user manual as agreed on 28 Nov.
+
+**Done:**
+- The four sections stay around the X as lit lamps: adjust, layers, effects, looks (layers left of the X, effects right, as ruled). guide sits at the top between back and save.
+- Plain names: plates are layers, the shutter is the mask, the first photo is "photo", new ones "layer 2", "layer 3".
+- A hint line under every slider says what the thing in use does.
+- Effects, on the whole stack, in the order the light passes through: rgb split, glow on chosen colours (starts on your photo's own light), zoom blur with a centre you drag, motion blur with echoes, fade with a custom grey (your reference: 0.26/0.25/0.24 at 22 %, 12 % less colour), vibrance, sharpen without halos. Each has its own options on a dial with a slider, and can carry its own mask. Up to four at once.
+- The picker: + effect turns the dial into every effect with its hint; add or cancel.
+- Masks work on effects too. invert and remove sit on the right; remove asks once more ("sure? tap").
+- Hide, show and remove are on the right edge for layers and effects; hold a name for up, down (and rename for layers).
+- The first pick takes several photos: the first is the photo, the rest go on top as screen layers.
+- The guide is a manual: a page per part (what it is, how to use it, why it is here), next and back, your notes, the draw time.
+- The saved file carries the effects at full size.
+
+**Fixed from α0.1:** the saved file came out upside down (the full-size original arrives as an ImageBitmap, which the browser uploads without the flip; found by the independent review, the screen was always right). The browser is now asked once which way it uploads, and a check line proves the saved render matches the screen (mean difference 0.93 of 255; turned over it would be 39). "feath…" was cut off (option rows are dials now; a check line proves no word is cut, anywhere); the left-edge "tick" is the idle spark climbing the beam (kept, settled 4 Dec).
+
+**Review fixes:** a hold menu on an effect could get stuck at the end of the list; a failed shader could leave the effects half-made; glow buffers could point at freed memory after a refused save; "sure? tap" was armed by position, so it could carry over to the next item. All fixed, each with a check line where a check can see it.
+
+**Defaults taken (not asked):** glow starts on the photo's own hue; zoom centre starts on the upper middle; four effects for now; adjust and looks open with "next drop" until α0.3.
+
+**Not touched:** adjust, looks, dodge and burn (α0.3); halation, grain, light leak, bokeh, vignette, mono, directional light, glitch (α0.4).
+
 ## α0.1 · 4 Dec 2026 · the first build
 
 **Asked:** layers, Screen and Lighten blends, a feathered mask and export, working on the iPhone; then on down the building blocks. The look in its own hologram style; letters as lights in the photo's colour.
@@ -13,6 +37,8 @@
 - The shutter on any plate: size, feather, invert; drag to move; hold to remove.
 - Save: original, post 4:5, story 9:16 with a draggable guide; camera roll at full size (past 16.7 MP through the bundled encoder); instagram at 1080 wide; through the share sheet.
 - The guide with the notes spot and a draw-time readout.
+
+**Review fixes:** a hold menu on an effect could get stuck at the end of the list; a failed shader could leave the effects half-made; glow buffers could point at freed memory after a refused save; "sure? tap" was armed by position, so it could carry over to the next item. All fixed, each with a check line where a check can see it.
 
 **Defaults taken (not asked):** new plates start as screen; plates are named plate 1, plate 2 (rename by holding); the camera roll readout shows the real file size; four plates for α0.1.
 

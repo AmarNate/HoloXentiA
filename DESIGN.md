@@ -9,7 +9,7 @@ A hologram bench. The X at the bottom is an emitter; it throws a beam up, and th
 ## The photo owns the screen
 
 - **Whole, always.** Any ratio, contained, never cropped. It stands on the plate's bottom edge.
-- **Never dimmed, never covered.** No tool box, no fill, no glow sits on the photo. Overlays on it are lines only: the shutter's dashes, the save frame's dashes.
+- **Never dimmed, never covered.** No tool box, no fill, no glow sits on the photo. Overlays on it are lines only: the mask's dashes, the zoom centre's ring, the save frame's dashes.
 - **About 65% of the height**, the beam and the X in the rest.
 
 ## Measured from the X
@@ -23,8 +23,10 @@ Everything hangs off the X, so the layout holds on both iPhone renderings (Chrom
 | the params row | 22 px under the plate (its centre) |
 | the slider | 56 px under the plate |
 | the value line | 68 px under the plate |
+| the hint line | 86 px under the plate, two short lines at most, held inside the beam edges |
 | the side rows | 62, 106, 150, 194 px under the plate; each row's node sits on the beam edge at its centre |
-| the plates glyph | 71 px left of the X |
+| the four sections | on the X's line: adjust 34, layers 118, effects 284, looks 368 (stage x); layers left of the X, effects right |
+| guide | top centre, between back and save |
 
 ## The light
 
@@ -44,13 +46,27 @@ The beam, its shine and every letter take their colour from the brightest tenth 
 - **The face is Doto 900**, a dot-matrix letter made of little lamps (open licence, bundled, works offline).
 - **Lit** (in use): a pale core in the photo's colour with a bloom around it.
 - **Off** (not in use): the same lamps switched off. They keep the colour, just dark, with no glow. Never black, white or grey. Every off colour is lifted until it reads at 4.5:1 or more against the field (checked on every kit photo by `tools/colour_check.js`).
-- Sentence case, no labels added for decoration. A plate's blend word sits under its name in smaller lamps.
+- Sentence case, no labels added for decoration. A layer's blend word sits under its name in smaller lamps.
+- The manual's reading text is a size up (15 px) in lit lamps, with room between the lines: long reading stays easy on the eyes.
+
+## How the beam reads
+
+One pattern in every section, learned once:
+
+- **The dial** right under the photo: the option in use lit in the middle, the others fading into the beam's edges. Swipe or tap a name you can see. Blends, effect options, the effect picker, mask size/feather and the save ratio are all dials, so no word is ever squeezed or cut.
+- **The slider** for that option, its **value**, then the **hint**: what the thing in use does, in plain words.
+- **Left edge:** the list (layers top first; effects last-applied on top, the order the light passes through from the X).
+- **Right edge:** what you can do with the one selected (add, mask, hide, remove). Remove asks once more ("sure? tap").
+
+## Names
+
+The standard editor names (layers, mask, blend names, zoom blur…), nothing invented. Every name and its hint lives in `js/terms.js`. The manual (guide) gives each part a page: what it is, how to use it, why it is here.
 
 ## Touch
 
 - A control that looks touchable is touchable; anything not touchable is plain lamp text.
-- Hold (450 ms) is the second action: hold the X for the guide, hold a plate for up/down/hide/remove, hold the shutter to remove it.
-- Drag on the photo moves what is selected; pinch sizes a plate.
+- Hold (450 ms) is the second action: hold the X for the guide, hold a layer for up/down/rename, hold an effect for up/down.
+- Drag on the photo moves what is selected: a layer, the open mask, the zoom blur's centre, the save frame. Pinch sizes a layer.
 
 ## What each rule is checked by
 
@@ -60,3 +76,4 @@ The beam, its shine and every letter take their colour from the brightest tenth 
 | nothing covers the photo | `tools/check.js`: no control box intersects the photo |
 | off lamps read | `tools/colour_check.js`: 4.5:1 or more on all 40 kit photos |
 | every control works | `tools/check.js`: the function list, each result proven |
+| no word cut, hints inside the beam | `tools/check.js`: every section, every word whole, every hint inside the edges |

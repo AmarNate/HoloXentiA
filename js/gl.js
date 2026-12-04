@@ -32,6 +32,7 @@ uniform float u_opacity;
 uniform vec4 u_place;         // where the plate sits on the frame: scale xy, offset xy (frame units)
 uniform vec2 u_frame;         // frame size in pixels at this render
 uniform int u_shutterOn;
+uniform int u_srcFlip;        // 1 when the picture arrived upside down (an ImageBitmap: the browser skips the flip)
 uniform vec4 u_shutter;       // centre xy (frame units), radius x/y (pixels at this render)
 uniform float u_feather;      // pixels at this render
 uniform int u_invert;
@@ -92,7 +93,7 @@ void main() {
   vec4 dst = u_base == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : texture(u_dst, v_uv);
   vec2 suv = (v_uv - u_place.zw) / u_place.xy;
   bool inside = all(greaterThanEqual(suv, vec2(0.0))) && all(lessThanEqual(suv, vec2(1.0)));
-  vec4 src = inside ? texture(u_src, suv) : vec4(0.0);
+  vec4 src = inside ? texture(u_src, vec2(suv.x, u_srcFlip == 1 ? 1.0 - suv.y : suv.y)) : vec4(0.0);
   vec3 b = blend(u_mode, dst.rgb, src.rgb);
   float a = u_opacity * src.a * (u_shutterOn == 1 ? shutterMask(v_uv) : 1.0) + u_time * 0.0;
   o = vec4(mix(dst.rgb, b, a), 1.0);
@@ -209,5 +210,34 @@ void main() {
     throw new Error('graphics memory');
   }
 
-  HXA.GL = { create, texture, target, free, healthy, program };
+  // whether this browser flips an ImageBitmap on upload (the spec says it must not; asked once, not assumed):
+  // a 1x2 picture, red on top, uploaded with the flip on, read back from the chip's bottom row
+  let flipsBitmaps = null;
+  async function bitmapFlips(ctx) {
+    if (flipsBitmaps !== null) return flipsBitmaps;
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 2;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f00';
+    g.fillRect(0, 0, 1, 1);
+    g.fillStyle = '#00f';
+    g.fillRect(0, 1, 1, 1);
+    const bmp = await createImageBitmap(c),
+      gl = ctx.gl,
+      t = texture(ctx, bmp),
+      fb = gl.createFramebuffer(),
+      px = new Uint8Array(4);
+    bmp.close();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    gl.deleteTexture(t);
+    flipsBitmaps = px[2] > px[0]; // flipped: the bottom row is the blue one
+    return flipsBitmaps;
+  }
+
+  HXA.GL = { create, texture, target, free, healthy, program, bitmapFlips };
 })();

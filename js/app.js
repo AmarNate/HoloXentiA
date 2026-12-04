@@ -295,9 +295,10 @@ window.HXA = window.HXA || {};
       list = st.effects;
     if (a === 'up' || a === 'down') {
       const j = i + (a === 'up' ? 1 : -1);
-      if (j < 0 || j >= list.length) return;
-      [list[i], list[j]] = [list[j], list[i]];
-      st.fxSel = j;
+      if (j >= 0 && j < list.length) {
+        [list[i], list[j]] = [list[j], list[i]];
+        st.fxSel = j;
+      }
     } else if (a === 'hide' || a === 'show') list[i].hidden = a === 'hide';
     else if (a === 'remove') {
       list.splice(i, 1);

@@ -13,8 +13,7 @@ window.HXA = window.HXA || {};
   const DB = HXA.DB;
   let progs = null,
     smallA = null,
-    smallB = null,
-    smallC = null;
+    smallB = null;
 
   // ── 1. the shared shader parts ──────────────────────────────────
 
@@ -172,9 +171,11 @@ void main() {
 }`
   };
 
+  // all or nothing: a shader that fails leaves no half-made set behind to break the next draw
   function compile(ctx) {
-    progs = {};
-    for (const k in FS) progs[k] = HXA.GL.program(ctx.gl, HEAD + FS[k]);
+    const made = {};
+    for (const k in FS) made[k] = HXA.GL.program(ctx.gl, HEAD + FS[k]);
+    progs = made;
   }
 
   // ── 3. running the stack ────────────────────────────────────────
@@ -220,10 +221,12 @@ void main() {
     const sw = Math.max(1, Math.round(w / 4)),
       sh = Math.max(1, Math.round(h / 4));
     if (smallA && smallA.w === sw && smallA.h === sh) return;
-    [smallA, smallB, smallC].forEach(t => HXA.GL.free(ctx, t));
-    smallA = HXA.GL.target(ctx, sw, sh);
-    smallB = HXA.GL.target(ctx, sw, sh);
-    smallC = null;
+    [smallA, smallB].forEach(t => HXA.GL.free(ctx, t));
+    smallA = smallB = null; // if the chip refuses a new one, nothing points at the freed pair
+    const a = HXA.GL.target(ctx, sw, sh),
+      b = HXA.GL.target(ctx, sw, sh);
+    smallA = a;
+    smallB = b;
   }
 
   // one effect from 'from' into 'to'
@@ -267,7 +270,7 @@ void main() {
   // the graphics chip was rebuilt: everything made on the old one is gone
   function reset() {
     progs = null;
-    smallA = smallB = smallC = null;
+    smallA = smallB = null;
   }
 
   // a new effect with the db's defaults
