@@ -126,6 +126,7 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     setFilter(gl);
+    healthy(ctx, t, null);
     return t;
   }
 
@@ -149,6 +150,7 @@ void main() {
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (!ok) throw new Error('frame buffer refused at ' + w + 'x' + h);
+    healthy(ctx, tex, fb);
     return { tex, fb, w, h };
   }
 
@@ -158,5 +160,14 @@ void main() {
     ctx.gl.deleteFramebuffer(t.fb);
   }
 
-  HXA.GL = { create, texture, target, free };
+  // the graphics chip does not throw when it runs out of memory; it sets a flag or drops the context, so ask it
+  function healthy(ctx, tex, fb) {
+    const gl = ctx.gl;
+    if (gl.getError() !== gl.OUT_OF_MEMORY && !gl.isContextLost()) return;
+    if (tex) gl.deleteTexture(tex);
+    if (fb) gl.deleteFramebuffer(fb);
+    throw new Error('graphics memory');
+  }
+
+  HXA.GL = { create, texture, target, free, healthy };
 })();

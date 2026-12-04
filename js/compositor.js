@@ -84,7 +84,7 @@ window.HXA = window.HXA || {};
     gl.uniform1i(u.u_base, i === 0 ? 1 : 0);
     gl.uniform1i(u.u_mode, i === 0 ? 0 : DB.blendCode[p.blend]);
     gl.uniform1f(u.u_opacity, i === 0 ? 1 : p.opacity);
-    gl.uniform4fv(u.u_place, place(p, base));
+    gl.uniform4fv(u.u_place, i === 0 ? [1, 1, 0, 0] : place(p, base));
     gl.uniform2f(u.u_frame, to.w, to.h);
     gl.uniform1f(u.u_time, 0);
     const s = p.shutter;
@@ -195,47 +195,67 @@ window.HXA = window.HXA || {};
     c.width = tw;
     c.height = th;
     const g = c.getContext('2d');
+    if (!g) throw new Error('graphics memory');
     g.imageSmoothingQuality = 'high';
     g.drawImage(bmp, 0, 0, tw, th);
     bmp.close();
     return c;
   }
 
-  // the stack at w x h (the base photo's frame), each plate's original loaded, used and freed in turn
+  // the stack at w x h (the base photo's frame), each plate's original loaded, used and freed in turn;
+  // on any failure every buffer it made is freed, so a retry starts with the memory back
   async function stackFull(w, h) {
     const plates = P.state.plates,
       base = plates[0];
     let from = HXA.GL.target(ctx, w, h),
+      to = null;
+    try {
       to = HXA.GL.target(ctx, w, h);
-    for (let i = 0; i < plates.length; i++) {
-      const p = plates[i];
-      if (p.hidden && i > 0) continue;
-      const tex = await fullTexture(p, w);
-      drawPlate(p, i, tex, from, to, base);
-      ctx.gl.deleteTexture(tex);
-      [from, to] = [to, from];
+      for (let i = 0; i < plates.length; i++) {
+        const p = plates[i];
+        if (p.hidden && i > 0) continue;
+        const tex = await fullTexture(p, w);
+        drawPlate(p, i, tex, from, to, base);
+        ctx.gl.deleteTexture(tex);
+        HXA.GL.healthy(ctx, null, null);
+        [from, to] = [to, from];
+      }
+    } catch (e) {
+      HXA.GL.free(ctx, from);
+      HXA.GL.free(ctx, to);
+      throw e;
     }
     HXA.GL.free(ctx, to);
-    const err = ctx.gl.getError();
-    if (err === ctx.gl.OUT_OF_MEMORY || ctx.gl.isContextLost()) {
-      HXA.GL.free(ctx, from);
-      throw new Error('graphics memory');
-    }
     return from;
   }
 
-  // reads w x h pixels of the stack, cropped to the frame he chose, top row first
+  // reads w x h pixels of the stack, cropped to the frame he chose, top row first;
+  // when the crop is pixel for pixel the whole stack, it reads the stack itself and saves one full-size buffer
   function readOut(src, crop, w, h) {
     const gl = ctx.gl,
+      whole = w === src.w && h === src.h && crop[0] === 0 && crop[1] === 0 && crop[2] === 1 && crop[3] === 1;
+    let t = src;
+    if (!whole) {
       t = HXA.GL.target(ctx, w, h);
-    copyOut(src, t.fb, w, h, false, crop);
+      copyOut(src, t.fb, w, h, false, crop);
+    }
     const px = new Uint8Array(w * h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    HXA.GL.free(ctx, t);
+    if (!whole) HXA.GL.free(ctx, t);
+    HXA.GL.healthy(ctx, null, null);
     flipRows(px, w, h);
     return px;
+  }
+
+  // after iOS drops the graphics chip (memory pressure, a trip to the share sheet), build it again from the
+  // screen copies that are still in memory, so no plate is lost
+  function restore() {
+    ctx = HXA.GL.create(canvas);
+    P.state.plates.forEach(p => (p.tex = null));
+    pingA = pingB = null;
+    request();
   }
 
   function flipRows(px, w, h) {
@@ -258,6 +278,8 @@ window.HXA = window.HXA || {};
     forget,
     stackFull,
     readOut,
+    restore,
+    placeOf: i => (i === 0 ? [1, 1, 0, 0] : place(P.state.plates[i], P.state.plates[0])),
     free: t => HXA.GL.free(ctx, t),
     maxSize: () => ctx.maxSize,
     lastMs: 0

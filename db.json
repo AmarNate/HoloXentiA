@@ -11,7 +11,8 @@
     "2026-12-04a": "Claude builds all of HXA (code, design, checks); the Gemini build split is retired",
     "2026-12-04b": "layers (with Screen and Lighten blends) are in v1",
     "2026-12-04c": "masks with adjustable feather are in v1; replaces the 26 Nov no-local-edits rule",
-    "2026-12-04d": "layers are a column of thin plates LEFT of the X, mirroring the effect rings on the right, opening on hold; effects run on the stacked result; a mask is a shutter attached to an effect ring or a layer"
+    "2026-12-04d": "layers are a column of thin plates LEFT of the X, mirroring the effect rings on the right, opening on hold; effects run on the stacked result; a mask is a shutter attached to an effect ring or a layer",
+    "2026-12-04e": "the base plate is always drawn as the frame (unmoved, unsized, unblended); every plate keeps its own settings when it passes through the base"
   },
   "repo": "AmarNate/holoxentia (GitHub Pages, public). Not created yet on 4 Dec 2026: builds ship as zip + private mirror artifact until it exists",
   "device_concept": {
@@ -80,7 +81,8 @@
     "layers_max": 4,
     "work_long_edge": 2048,
     "export_long_edge_max": 4096,
-    "note": "α0.1: four plate rows fit the beam; 8 once the plate column is designed (round 2)"
+    "note": "α0.1: four plate rows fit the beam; 8 once the plate column is designed (round 2)",
+    "save_frame_pixels": 25000000
   },
   "tools": {
     "adjust": {
@@ -169,5 +171,6 @@
     "letters": "dot-light font Doto 900 (OFL, bundled); lit = pale core + bloom in the beam colour; unlit = beam colour at low value, no glow (lights off, never black/white)",
     "unlit_text": "rgb(92,138,164) for the cool beam; derived from the beam colour for warm photos",
     "approved": "2026-12-04 (board 8 v2 yes; letters ruling same evening)"
-  }
+  },
+  "version": "α0.1"
 }

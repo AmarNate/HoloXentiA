@@ -51,7 +51,8 @@ window.HXA = window.HXA || {};
 
   async function make(onStep) {
     const C = HXA.Compositor,
-      c = cropRect();
+      c = cropRect(),
+      cropAt = JSON.stringify(P.state.crop);
     let o = outSize(),
       note = '';
     const longest = Math.max(o.w / c.w, o.h / c.h);
@@ -72,11 +73,17 @@ window.HXA = window.HXA || {};
       note = 'memory: saved at 4096';
       px = await render(o, c, onStep);
     }
-    onStep('encoding');
+    await step(onStep, 'encoding');
     const blob = await encode(px, o.w, o.h);
     const file = new File([blob], fileName(), { type: 'image/jpeg' });
-    ready = { file, size: o, note };
+    ready = { file, size: o, note, ratio: P.state.ratio, cropAt };
     return ready;
+  }
+
+  // shows a step on screen before the heavy work after it starts (that work blocks the screen from repainting)
+  async function step(onStep, text) {
+    onStep(text);
+    await new Promise(r => setTimeout(r, 40));
   }
 
   function scaleBy(o, k) {
@@ -93,13 +100,18 @@ window.HXA = window.HXA || {};
     const C = HXA.Compositor;
     const fw = Math.round(o.w / c.w),
       fh = Math.round(o.h / c.h);
-    onStep('stacking ' + fw + ' × ' + fh);
+    await step(onStep, 'stacking ' + fw + ' × ' + fh);
     const full = await C.stackFull(fw, fh);
-    onStep('reading');
-    const gl = { x: c.x, y: 1 - c.y - c.h, w: c.w, h: c.h }; // the graphics chip counts rows from the bottom
-    const px = C.readOut(full, [gl.x, gl.y, gl.w, gl.h], o.w, o.h);
-    C.free(full);
-    return px;
+    try {
+      await step(onStep, 'reading');
+      // snapped to whole pixels of the stack, so every saved pixel is one stack pixel (no blur from in-between rows)
+      const x0 = Math.round(c.x * fw) / fw,
+        y0 = Math.round(c.y * fh) / fh;
+      const crop = [x0, 1 - y0 - o.h / fh, o.w / fw, o.h / fh]; // the graphics chip counts rows from the bottom
+      return C.readOut(full, crop, o.w, o.h);
+    } finally {
+      C.free(full);
+    }
   }
 
   // the phone's own encoder up to its canvas limit; past it, the bundled encoder (slower, any size)
@@ -108,10 +120,13 @@ window.HXA = window.HXA || {};
       const cv = document.createElement('canvas');
       cv.width = w;
       cv.height = h;
-      cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
-      const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', DB.jpegQuality));
-      cv.width = cv.height = 0;
-      if (blob) return blob;
+      const g = cv.getContext('2d');
+      if (g) {
+        g.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
+        const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', DB.jpegQuality));
+        cv.width = cv.height = 0;
+        if (blob) return blob;
+      }
     }
     const out = window.HXA_JPEG.encode({ data: px, width: w, height: h }, Math.round(DB.jpegQuality * 100));
     return new Blob([out.data], { type: 'image/jpeg' });

@@ -18,6 +18,22 @@ window.HXA = window.HXA || {};
 
   // ── 1. the parts ────────────────────────────────────────────────
 
+  // after a hold the rows are rebuilt, and iOS sends the hold's release as a click on whatever now sits under the
+  // finger; a click whose touch began before the hold fired is that release, and is swallowed (a new tap is not)
+  let lastDown = 0,
+    holdAt = -1;
+  document.addEventListener('pointerdown', () => (lastDown = performance.now()), true);
+  document.addEventListener(
+    'click',
+    e => {
+      if (lastDown <= holdAt) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true
+  );
+
   // a tap that tells a hold apart; the hold fires once, and the tap after it is swallowed
   function onPress(btn, tap, hold) {
     let t = null,
@@ -27,6 +43,7 @@ window.HXA = window.HXA || {};
       if (hold)
         t = setTimeout(() => {
           held = true;
+          holdAt = performance.now();
           hold();
         }, DB.holdMs);
     });
@@ -177,7 +194,9 @@ window.HXA = window.HXA || {};
     const st = P.state,
       p = st.plates[st.sel];
     if (actionsFor === st.sel) {
-      params(['up', 'down', p.hidden ? 'show' : 'hide', 'remove'], null, a => HXA.App.plateAction(st.sel, a));
+      params(st.sel === 0 ? ['up', 'remove'] : ['up', 'down', p.hidden ? 'show' : 'hide', 'remove'], null, a =>
+        HXA.App.plateAction(st.sel, a)
+      );
       nameLine(p, st.sel);
     } else if (st.sel > 0) {
       params(DB.blends, p.blend, b => HXA.App.setBlend(b));

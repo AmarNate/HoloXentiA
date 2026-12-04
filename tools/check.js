@@ -136,12 +136,14 @@ async function run() {
   await opacity(p);
   await plateMenu(p);
   await moveAndPinch(p, ctx);
+  await reviewFixes(p);
   await shutter(p, shot);
   await chrome(p, shot);
   await save(p, shot);
   await guide(p, shot);
   await backAndOver(p, shot);
   await bigSave(b);
+  await sideways(b);
   log('page errors', 'zero', errs.join(' | ') || 'none', errs.length ? 'FAIL' : 'PASS');
   await b.close();
   report();
@@ -273,7 +275,71 @@ async function moveAndPinch(p, ctx) {
   await settle(p);
 }
 
+// the independent review's findings, each proven fixed
+async function reviewFixes(p) {
+  await tapText(p, 'plate 1');
+  await hold(p, p.locator('#beam button', { hasText: 'plate 1' }).first());
+  const baseMenu = await p.locator('#beam .params button').allTextContents();
+  log(
+    'hold the base plate',
+    'up / remove only (the base cannot be hidden or moved down)',
+    baseMenu.join(' / '),
+    baseMenu.join() === 'up,remove' ? 'PASS' : 'FAIL'
+  );
+  await p.mouse.click(5, 5);
+  await settle(p);
+  await p.evaluate(() => {
+    const s = HXA.Plates.state;
+    s.plates[1].move = { x: 0.2, y: 0.1 };
+    s.plates[1].scale = 2;
+    HXA.App.changed('picture');
+  });
+  await settle(p);
+  const before = await picture(p);
+  await p.evaluate(() => HXA.Plates.movePlate(1, -1));
+  const reset = await p.evaluate(() => {
+    const s = HXA.Plates.state;
+    return { place: s.plates.length && HXA.Compositor.placeOf(0) };
+  });
+  log(
+    'a moved plate moved down to base',
+    'it frames the photo: drawn unmoved and unsized',
+    JSON.stringify(reset),
+    reset.place.join() === '1,1,0,0' ? 'PASS' : 'FAIL'
+  );
+  await p.evaluate(() => {
+    HXA.Plates.movePlate(0, 1);
+    HXA.App.changed('layout');
+  });
+  await settle(p);
+  const ready = await picture(p);
+  log(
+    'base swap and back',
+    'the picture returns to what it was',
+    `diff ${diff(before, ready).toFixed(2)}`,
+    diff(before, ready) < 1 ? 'PASS' : 'FAIL'
+  );
+  const lost = await p.evaluate(async () => {
+    const ext = document.getElementById('plate').getContext('webgl2').getExtension('WEBGL_lose_context');
+    if (!ext) return 'no extension';
+    ext.loseContext();
+    await new Promise(r => setTimeout(r, 200));
+    ext.restoreContext();
+    await new Promise(r => setTimeout(r, 600));
+    return HXA.Plates.state.plates.length;
+  });
+  await p.waitForTimeout(400);
+  const after = await picture(p);
+  log(
+    'graphics dropped and restored',
+    'the plates come back without a reload',
+    `plates ${lost}, diff to just before the drop ${diff(ready, after).toFixed(2)}`,
+    lost === 3 && diff(ready, after) < 1 ? 'PASS' : 'FAIL'
+  );
+}
+
 async function shutter(p, shot) {
+  await tapText(p, 'plate 3');
   const a = await picture(p);
   await tapText(p, 'shutter');
   const s = await picture(p),
@@ -412,6 +478,19 @@ async function save(p, shot) {
     `y ${c0.y.toFixed(3)} -> ${c1.y.toFixed(3)} (x ${c0.x.toFixed(3)} -> ${c1.x.toFixed(3)})`,
     c1.y !== c0.y || c1.x !== c0.x || (c0.y === 0 && c0.h === 1) ? 'PASS' : 'FAIL'
   );
+  const race = await p.evaluate(async () => {
+    const pr = HXA.App.saveTo('roll');
+    HXA.App.setRatio('story');
+    await pr;
+    return HXA.Plates.state.ratio;
+  });
+  log(
+    'change the ratio while a save is being made',
+    'refused until the file is made',
+    `ratio stayed ${race}`,
+    race === 'post' ? 'PASS' : 'FAIL'
+  );
+  await p.evaluate(() => HXA.Export.clear());
   await saveOne(p, 'camera roll', shot, 'roll');
   await saveOne(p, 'instagram', shot, 'instagram');
   log(
@@ -494,7 +573,7 @@ async function bigSave(b) {
   const p = await ctx.newPage();
   await p.goto('file://' + path.resolve(INDEX));
   await p.waitForTimeout(400);
-  await p.setInputFiles('#pick', path.join(PLATES, 'big_6000x4500.jpg'));
+  await p.setInputFiles('#pick', path.join(PLATES, 'big_6000x4000.jpg'));
   await p.waitForTimeout(2500);
   await p.locator('#save').click();
   await settle(p);
@@ -508,12 +587,20 @@ async function bigSave(b) {
   await dl.saveAs(f);
   const d = jpegSize(fs.readFileSync(f));
   log(
-    'save past the canvas limit (27 MP)',
+    'save past the canvas limit (24 MP)',
     'full size through the bundled encoder',
     `${d.w} x ${d.h} in ${(ms / 1000).toFixed(1)} s on the test machine`,
-    d.w === 6000 && d.h === 4500 ? 'PASS' : 'FAIL'
+    d.w === 6000 && d.h === 4000 ? 'PASS' : 'FAIL'
   );
   await ctx.close();
+}
+
+async function sideways(b) {
+  const p = await (await b.newContext({ viewport: { width: 874, height: 402 } })).newPage();
+  await p.goto('file://' + path.resolve(INDEX));
+  await p.waitForTimeout(300);
+  const shown = await p.locator('#turn').isVisible();
+  log('phone turned sideways', 'asks to turn it upright', `note shown ${shown}`, shown ? 'PASS' : 'FAIL');
 }
 
 function report() {

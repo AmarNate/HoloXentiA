@@ -72,6 +72,7 @@ body {
 }
 
 #stage {
+  touch-action: none;
   position: absolute;
   left: 0;
   top: 0;
@@ -346,6 +347,24 @@ button:disabled {
   50% {
     opacity: 1;
   }
+}
+
+/* turned sideways: the bench waits for portrait */
+.turn {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: var(--field);
+  font-family: 'HXA Doto', ui-monospace, monospace;
+  font-weight: 900;
+  font-size: 15px;
+}
+
+.turn p {
+  margin: 4px;
 }
 
 /* ── 5. the guide ─────────────────────────────────────────── */

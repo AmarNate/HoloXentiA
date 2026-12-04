@@ -52,10 +52,13 @@ window.HXA = window.HXA || {};
     if (p.tex && HXA.Compositor) HXA.Compositor.forget(p);
     state.plates.splice(i, 1);
     state.sel = Math.max(0, Math.min(state.sel, state.plates.length - 1));
-    if (i === 0 && state.plates.length) {
-      state.plates[0].blend = 'normal';
-      state.colour = beamColour(state.plates[0].work);
-    }
+    if (i === 0 && state.plates.length) asBase(state.plates[0]);
+  }
+
+  // the base is the frame: the stack draws it unmoved, unsized and unblended, but the plate keeps its own settings,
+  // so a plate that passes through the base comes back up as it was
+  function asBase(p) {
+    state.colour = beamColour(p.work);
   }
 
   function movePlate(i, dir) {
@@ -63,9 +66,8 @@ window.HXA = window.HXA || {};
     if (j < 0 || j >= state.plates.length) return;
     const a = state.plates;
     [a[i], a[j]] = [a[j], a[i]];
-    a[0].blend = 'normal';
+    if (i === 0 || j === 0) asBase(a[0]);
     state.sel = j;
-    state.colour = beamColour(a[0].work);
   }
 
   // ── 2. loading a photo ──────────────────────────────────────────

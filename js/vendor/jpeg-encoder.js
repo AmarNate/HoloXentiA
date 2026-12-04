@@ -56,7 +56,8 @@ function JPEGEncoder(quality) {
 	var category = new Array(65535);
 	var outputfDCTQuant = new Array(64);
 	var DU = new Array(64);
-	var byteout = [];
+	// HXA change: output bytes go into a growing Uint8Array instead of a plain array (about 8x less memory on a big save)
+	var byteout = null, bytelen = 0;
 	var bytenew = 0;
 	var bytepos = 7;
 	
@@ -278,7 +279,8 @@ function JPEGEncoder(quality) {
 		function writeByte(value)
 		{
 			//byteout.push(clt[value]); // write char directly instead of converting later
-      byteout.push(value);
+      if (bytelen === byteout.length) { var grown = new Uint8Array(byteout.length * 2); grown.set(byteout); byteout = grown; }
+      byteout[bytelen++] = value;
 		}
 	
 		function writeWord(value)
@@ -632,7 +634,7 @@ function JPEGEncoder(quality) {
 			if(quality) setQuality(quality);
 			
 			// Initialize bit writer
-			byteout = new Array();
+			byteout = new Uint8Array(1 << 20); bytelen = 0;
 			bytenew=0;
 			bytepos=7;
 	
@@ -728,7 +730,7 @@ function JPEGEncoder(quality) {
 	
 			writeWord(0xFFD9); //EOI
 
-			if (typeof module === 'undefined') return new Uint8Array(byteout);
+			if (typeof module === 'undefined') return byteout.slice(0, bytelen);
       return Buffer.from(byteout);
 
 			var jpegDataUri = 'data:image/jpeg;base64,' + btoa(byteout.join(''));

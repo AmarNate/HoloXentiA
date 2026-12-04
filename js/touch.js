@@ -95,9 +95,11 @@ window.HXA = window.HXA || {};
     if (mode === 'shutter' && plate.shutter) {
       plate.shutter.cx = clamp(start.shutter.cx + dx, 0, 1);
       plate.shutter.cy = clamp(start.shutter.cy + dy, 0, 1);
-    } else if (mode === 'export') {
-      st.crop.x = clamp(start.crop.x + dx, 0, 1);
-      st.crop.y = clamp(start.crop.y + dy, 0, 1);
+    } else if (mode === 'export' && !HXA.App.isBusy()) {
+      // the frame's centre stays where the whole frame fits, so dragging back never meets a dead zone
+      const r = HXA.Export.cropRect();
+      st.crop.x = clamp(start.crop.x + dx, r.w / 2, 1 - r.w / 2);
+      st.crop.y = clamp(start.crop.y + dy, r.h / 2, 1 - r.h / 2);
       HXA.Export.clear();
     } else if (mode === 'plates' && st.sel > 0) {
       if (pts.size > 1 && start.pts.length > 1) plate.scale = clamp((start.scale * spread()) / spread(start.pts), 0.2, 6);

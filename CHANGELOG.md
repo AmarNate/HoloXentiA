@@ -17,3 +17,13 @@
 **Defaults taken (not asked):** new plates start as screen; plates are named plate 1, plate 2 (rename by holding); the camera roll readout shows the real file size; four plates for α0.1.
 
 **Not touched:** effects (RGB split and on), Adjust, Looks, compare; they need the effect picker and round 2 boards.
+
+**The independent review** (an agent that did not build it) found seven things that would break on the phone and seven smaller ones. All fixed before shipping, each with its own line in the function check:
+- the phone's out-of-memory errors are now caught, so a save that runs out of memory retries smaller instead of saving black; failed saves free their memory first;
+- if iOS drops the graphics chip (memory pressure, the share sheet), the plates come back by themselves, no reload;
+- a plate that passes through the base keeps its own move, size and blend; the base itself is always drawn as the frame;
+- hide is no longer offered on the base (it did nothing);
+- changing the ratio or the frame while a save is being made is refused, so the file is always the frame on screen;
+- the release of a hold can no longer tap the button that appears under the finger;
+- saved crops are pixel for pixel (no soft rows); the slow save steps show on screen; the save encoder uses about 8x less memory;
+- turned sideways, HXA asks to be turned upright; pinching outside the photo no longer zooms the page; the save frame has no dead zone at the edges; a 48 MP photo saves at 24 MP (a 24 MP photo saves whole).

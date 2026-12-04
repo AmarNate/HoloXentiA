@@ -39,10 +39,8 @@ window.HXA = window.HXA || {};
     $('add').addEventListener('change', e => loadFiles(e.target.files, false));
     HXA.Touch.init();
     window.addEventListener('resize', () => changed('layout'));
-    $('plate').addEventListener('webglcontextlost', e => {
-      e.preventDefault();
-      note('graphics reset · reload the page');
-    });
+    $('plate').addEventListener('webglcontextlost', e => e.preventDefault());
+    $('plate').addEventListener('webglcontextrestored', () => HXA.Compositor.restore());
     changed('layout');
   }
 
@@ -60,6 +58,7 @@ window.HXA = window.HXA || {};
   // what: 'layout' | 'picture' | 'rows' | 'crop'
   function changed(what) {
     const st = P.state;
+    $('turn').hidden = window.innerWidth <= window.innerHeight;
     if (what === 'layout') {
       Li.layout();
       sizeCanvas();
@@ -246,6 +245,7 @@ window.HXA = window.HXA || {};
   // ── 5. save ─────────────────────────────────────────────────────
 
   function setRatio(r) {
+    if (busy) return;
     P.state.ratio = r;
     P.state.crop = { x: 0.5, y: 0.5 };
     HXA.Export.clear();
@@ -274,7 +274,9 @@ window.HXA = window.HXA || {};
         HXA.Beam.build('export', step);
         Li.drawLight(true);
       });
-      HXA.Beam.build('export', made.note ? 'ready · ' + made.note : null);
+      // he may have left the save or changed the frame while it was being made: then the file is not his frame
+      if (st.mode !== 'export' || made.ratio !== st.ratio || made.cropAt !== JSON.stringify(st.crop)) E.clear();
+      else HXA.Beam.build('export', made.note ? 'ready · ' + made.note : null);
     } catch (e) {
       HXA.Beam.build('export', 'could not make it · ' + (e && e.message ? e.message.slice(0, 24) : 'memory'));
     }
@@ -323,6 +325,7 @@ window.HXA = window.HXA || {};
   }
 
   HXA.App = {
+    isBusy: () => busy,
     changed,
     setMode,
     select,
