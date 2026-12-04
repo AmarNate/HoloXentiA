@@ -3,7 +3,7 @@
  *   1. start: the graphics chip, the layout, the buttons (the X, the four sections, guide, back, save)
  *   2. redraw: what changes when something changes (picture, light, rows, overlay)
  *   3. layers: load, add, select, blend, opacity, up / down / hide / remove
- *   3b. effects: add from the picker, select, options, up / down / hide / remove
+ *   3b. effects: the picks (previews), add, select, options, earlier / later / hide / remove
  *   4. the mask, on a layer or on an effect
  *   5. save: the ratio, the destination, make and share
  *   6. back and start over
@@ -18,9 +18,10 @@ window.HXA = window.HXA || {};
     $ = id => document.getElementById(id);
   let backArmed = 0,
     busy = false,
-    lastSection = 'layers';
+    lastSection = 'layers',
+    shots = null; // the picks' previews, made when the effects open
   // which section's word is lit for each mode
-  const SECTION = { layers: 'layers', effects: 'effects', picker: 'effects', save: null, adjust: 'adjust', looks: 'looks' };
+  const SECTION = { layers: 'layers', effects: 'effects', save: null, adjust: 'adjust', looks: 'looks' };
 
   // ── 1. start ────────────────────────────────────────────────────
 
@@ -110,6 +111,7 @@ window.HXA = window.HXA || {};
       sizeCanvas();
     }
     Li.applyColour();
+    Li.setDeck(st.mode);
     HXA.Beam.build(st.mode);
     Li.drawLight(st.mode !== 'closed');
     HXA.Touch.drawOver(st.mode);
@@ -168,7 +170,8 @@ window.HXA = window.HXA || {};
       was = st.mode;
     if (!st.plates.length) return;
     if (m !== 'save') HXA.Export.clear();
-    if (SECTION[m]) lastSection = SECTION[m] === 'effects' ? 'effects' : SECTION[m];
+    if (SECTION[m]) lastSection = SECTION[m];
+    if (m === 'effects' && was !== 'effects') shots = null;
     st.mode = m;
     backArmed = 0;
     changed(m === 'mask' || was === 'mask' || m === 'effects' || was === 'effects' ? 'picture' : 'rows');
@@ -176,13 +179,13 @@ window.HXA = window.HXA || {};
   }
 
   // the beam flickers into place when the tools bloom from the X
+  // the deck fades up out of the X when the tools open
   function bloom() {
-    const b = $('beam'),
-      l = $('light');
-    [b, l].forEach(e => {
-      e.classList.remove('bloom');
+    ['beam', 'deckShade', 'deckLight'].forEach(id => {
+      const e = $(id);
+      e.classList.remove('rise');
       void e.getBoundingClientRect();
-      e.classList.add('bloom');
+      e.classList.add('rise');
     });
   }
 
@@ -266,20 +269,41 @@ window.HXA = window.HXA || {};
 
   // ── 3b. effects ─────────────────────────────────────────────────
 
-  function pickerAt(id) {
-    P.state.pickAt = id;
-    changed('rows');
-  }
-
   function addEffect(id) {
     const st = P.state;
-    if (st.effects.length >= DB.limits.effects) return;
-    const e = HXA.FX.make(id);
-    // glow starts on your photo's own light, so it shines the moment it lands; then pick any colour
-    if (id === 'glow' && st.colour) e.v.colour = hueOf(st.colour.beam);
-    st.effects.push(e);
+    if (st.effects.length >= DB.limits.effects) {
+      note('four effects for now');
+      setTimeout(() => note(''), 2000);
+      return;
+    }
+    st.effects.push(makeEffect(id));
     st.fxSel = st.effects.length - 1;
+    shots = null;
     setMode('effects');
+    changed('picture');
+  }
+
+  // a new effect; glow starts on your photo's own light, so it shines the moment it lands; then pick any colour
+  function makeEffect(id) {
+    const e = HXA.FX.make(id);
+    if (id === 'glow' && P.state.colour) e.v.colour = hueOf(P.state.colour.beam);
+    return e;
+  }
+
+  // the picks: your layers with each effect, small; an effect already in your stack shows with its own settings
+  function previews() {
+    if (shots) return shots;
+    const st = P.state,
+      base = st.plates[0];
+    if (!base) return [];
+    const w = 108,
+      h = Math.max(1, Math.round((w * base.H) / base.W));
+    const list = DB.effectOrder.map(id => {
+      const own = st.effects.find(e => e.id === id);
+      return own ? { ...own, hidden: false } : makeEffect(id);
+    });
+    shots = HXA.Compositor.previews(list, w, h);
+    return shots;
   }
 
   function hueOf([r, g, b]) {
@@ -324,6 +348,7 @@ window.HXA = window.HXA || {};
       }
     } else if (a === 'hide' || a === 'show') list[i].hidden = a === 'hide';
     else if (a === 'remove') {
+      shots = null;
       list.splice(i, 1);
       st.fxSel = Math.max(0, Math.min(st.fxSel, list.length - 1));
     }
@@ -425,7 +450,6 @@ window.HXA = window.HXA || {};
   function back() {
     const st = P.state;
     if (st.mode === 'mask') return closeMask();
-    if (st.mode === 'picker') return setMode('effects');
     if (st.mode !== 'closed') {
       setMode('closed');
       return;
@@ -469,7 +493,7 @@ window.HXA = window.HXA || {};
     plateAction,
     addPlates,
     startOver,
-    pickerAt,
+    previews,
     addEffect,
     selectEffect,
     setEffectParam,

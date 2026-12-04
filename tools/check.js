@@ -428,34 +428,34 @@ async function mask(p, shot) {
   );
 }
 
-// effects: the picker, every effect changing the picture, options, hide, order, a mask on an effect, the zoom centre
+// effects: the picks strip (every effect as a preview of the picture with it), each effect changing the picture,
+// options, hide, order, a mask on an effect, the zoom centre
 async function effects(p, shot) {
   await p.locator('#sec-effects').click();
   await settle(p);
-  const empty = await p.locator('#valueLine').textContent();
-  log('effects (none yet)', 'says so, offers + effect', empty, empty === 'no effects yet' ? 'PASS' : 'FAIL');
-  await tapText(p, '+ effect');
-  const ids = await p.evaluate(() => HXA.DB.effectOrder),
-    dialWords = await p.locator('.dial .word').count();
-  log('+ effect', 'the picker: every effect on a dial', `${dialWords} on the dial`, dialWords === ids.length ? 'PASS' : 'FAIL');
-  await shot('06a_picker');
-  await dialTo(p, 'zoom blur');
-  const at = await p.evaluate(() => HXA.Plates.state.pickAt),
-    hint = await p.locator('#hintLine').textContent();
-  log(
-    'picker dial: tap a neighbour',
-    'it moves to the middle, its hint shows',
-    `${at}: "${hint}"`,
-    at === 'zoom' && hint.length > 5 ? 'PASS' : 'FAIL'
+  const empty = await p.locator('#valueLine').textContent(),
+    ids = await p.evaluate(() => HXA.DB.effectOrder);
+  log('effects (none yet)', 'says so: pick an effect', empty, empty === 'pick an effect' ? 'PASS' : 'FAIL');
+  const tiles = await p.evaluate(() =>
+    [...document.querySelectorAll('.pick canvas')].map(c => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let s = 0;
+      for (let i = 0; i < d.length; i += 4) s += d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7;
+      return Math.round(s / (d.length / 4));
+    })
   );
-  await tapText(p, 'cancel');
+  log(
+    'the picks',
+    'every effect as its own preview of the picture with it',
+    `${tiles.length} picks, ${new Set(tiles).size} different previews`,
+    tiles.length === ids.length && new Set(tiles).size === ids.length && tiles.every(v => v > 0) ? 'PASS' : 'FAIL'
+  );
+  await shot('06a_picks');
   const none = await grab(p);
   const seen = [];
   for (const id of ids) {
-    await tapText(p, '+ effect');
-    await p.evaluate(i => HXA.App.pickerAt(i), id);
+    await p.locator(`.pick[data-id=${id}]`).click();
     await settle(p);
-    await tapText(p, 'add');
     await p.waitForTimeout(300);
     const g = await grab(p),
       d = (100 * changedPx(none, g)) / g.length;
@@ -464,8 +464,8 @@ async function effects(p, shot) {
     await tapText(p, 'sure?');
   }
   log(
-    'add each effect',
-    'every effect changes the picture (defaults, % of pixels), and remove takes it off',
+    'tap each pick',
+    'adds that effect, which changes the picture (defaults, % of pixels); remove takes it off',
     seen.join(', '),
     seen.every(x => parseFloat(x.split(' ')[1]) > 1) ? 'PASS' : 'FAIL'
   );
@@ -473,9 +473,8 @@ async function effects(p, shot) {
 }
 
 async function effectOptions(p, shot, none) {
-  await tapText(p, '+ effect');
-  await p.evaluate(() => HXA.App.pickerAt('glow'));
-  await tapText(p, 'add');
+  await p.locator('.pick[data-id=glow]').click();
+  await settle(p);
   const a = await picture(p);
   await dialTo(p, 'range');
   const t = await p.locator('#beam .track').boundingBox();
@@ -498,9 +497,8 @@ async function effectOptions(p, shot, none) {
     diff(none, h) < 0.5 ? 'PASS' : 'FAIL'
   );
   await tapText(p, 'show');
-  await tapText(p, '+ effect');
-  await p.evaluate(() => HXA.App.pickerAt('zoom'));
-  await tapText(p, 'add');
+  await p.locator('.pick[data-id=zoom]').click();
+  await settle(p);
   await shot('06b_zoom');
   const z0 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[1].centre })),
     ring = await p.locator('#over circle').count();
@@ -512,13 +510,14 @@ async function effectOptions(p, shot, none) {
     `ring ${ring}, ${z0.x.toFixed(2)},${z0.y.toFixed(2)} -> ${z1.x.toFixed(2)},${z1.y.toFixed(2)}`,
     ring >= 1 && z1.x > z0.x && z1.y < z0.y ? 'PASS' : 'FAIL'
   );
-  await hold(p, p.locator('#beam button', { hasText: 'zoom blur' }).first());
+  await hold(p, p.locator('.pick[data-id=zoom]'));
   await tapText(p, 'earlier');
   const order = await p.evaluate(() => HXA.Plates.state.effects.map(e => e.id).join(','));
   log('hold an effect, earlier', 'it runs earlier', order, order === 'zoom,glow' ? 'PASS' : 'FAIL');
-  await hold(p, p.locator('#beam button', { hasText: 'zoom blur' }).first());
+  await hold(p, p.locator('.pick[data-id=zoom]'));
   await tapText(p, 'earlier');
-  await tapText(p, 'zoom blur');
+  await p.locator('.pick[data-id=zoom]').click();
+  await settle(p);
   const left = await p.locator('#beam .track').count();
   log(
     'earlier at the start of the list, then tap it',
@@ -638,9 +637,6 @@ async function readable(p, shot) {
   await p.locator('#sec-effects').click();
   await settle(p);
   await look('effects');
-  await tapText(p, '+ effect');
-  await look('picker');
-  await tapText(p, 'cancel');
   await tapText(p, 'mask');
   await look('mask');
   await tapText(p, '‹ back');
@@ -701,12 +697,15 @@ async function chrome(p, shot) {
     await settle(p);
   };
   await swipe(40, pull[0] + 24, pull[0] + 100);
-  const down = await p.evaluate(() => [HXA.Plates.state.mode, document.querySelectorAll('#beam button').length]);
+  const down = await p.evaluate(() => [
+    HXA.Plates.state.mode,
+    document.querySelectorAll('#beam button').length + document.querySelectorAll('#deckShade *, #deckLight *').length
+  ]);
   await swipe(233, pull[1] - 6, pull[1] - 90);
   const up = await p.evaluate(() => HXA.Plates.state.mode);
   log(
     'swipe the deck down, then up from the X',
-    'down: the deck goes back into the X, the photo is clear; up: it comes back',
+    'down: the deck, its glass and its light go back into the X, nothing over the photo; up: it comes back',
     `down ${down.join('/')} controls, up ${up}`,
     down[0] === 'closed' && down[1] === 0 && up === 'layers' ? 'PASS' : 'FAIL'
   );

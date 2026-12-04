@@ -49,12 +49,12 @@ void finish(vec3 fx) {
   // ── 2. the effects ──────────────────────────────────────────────
 
   const FS = {
-    // red one way, blue the other, green stays
+    // his split (the 3 Dec 2022 portrait): red one way, cyan (green and blue together) the other
     rgbsplit: `
 void main() {
   float a = radians(u_a.y);
   vec2 off = u_a.x * u_k * vec2(cos(a), sin(a)) / u_frame;
-  finish(vec3(pic(v_uv + off).r, pic(v_uv).g, pic(v_uv - off).b));
+  finish(vec3(pic(v_uv + off).r, pic(v_uv - off).gb));
 }`,
 
     // streaks toward the centre; a clear core stays sharp; jittered so the streaks never band

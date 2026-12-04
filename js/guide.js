@@ -59,7 +59,7 @@ window.HXA = window.HXA || {};
     ],
     [
       'rgb split',
-      'Red slides one way, blue the other, green stays.',
+      'Red slides one way, cyan (green and blue together) the other: your split from the 3 Dec 2022 portrait.',
       'distance is how far, angle which way.',
       'The colour fringe of a lens pushed too far, set exactly.'
     ],

@@ -41,8 +41,8 @@ window.HXA = window.HXA || {};
     'mask.feather': ['feather', 'how soft the oval edge is'],
 
     // the effects and their options
-    rgbsplit: ['rgb split', 'red and blue slide apart'],
-    'rgbsplit.distance': ['distance', 'how far red and blue slide'],
+    rgbsplit: ['rgb split', 'red and cyan slide apart'],
+    'rgbsplit.distance': ['distance', 'how far red and cyan slide'],
     'rgbsplit.direction': ['angle', 'which way they slide'],
     glow: ['glow', 'makes the colour you pick shine'],
     'glow.colour': ['hue', 'the colour that shines'],

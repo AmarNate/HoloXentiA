@@ -29,7 +29,7 @@ window.HXA = window.HXA || {};
     L.xY = H - Math.max(DB.x.fromBottom, safeBottom + 24);
     L.topY = Math.max(safeTop, 6);
     L.plateBottom = L.xY - DB.plateGap;
-    L.deckTop = L.xY - DB.deck.height;
+    setDeck(P.state.mode);
     L.deckBottom = L.xY - DB.deck.bottomInset;
     L.plateTop = L.topY + 44;
     plateRect();
@@ -52,6 +52,13 @@ window.HXA = window.HXA || {};
       w = ah * ar;
     }
     L.plate = { x: (DB.stage.width - w) / 2, y: L.plateBottom - h, w, h };
+  }
+
+  // the deck grows by the picks strip in the effects section; the rows always hang under the strip
+  function setDeck(mode) {
+    const picks = mode === 'effects' ? DB.deck.picks : 0;
+    L.deckTop = L.xY - DB.deck.height - picks;
+    L.rowsTop = L.deckTop + picks;
   }
 
   // a point on the left or right edge of the deck at height y: the full width at its top, the X's width at its base
@@ -84,8 +91,9 @@ window.HXA = window.HXA || {};
   // the socket under the X on the field; the deck on its own layer above the photo, light only (screen)
   function drawLight(open) {
     const svg = document.getElementById('light'),
-      deck = document.getElementById('deckLight');
-    [svg, deck].forEach(v => {
+      deck = document.getElementById('deckLight'),
+      shade = document.getElementById('deckShade');
+    [svg, deck, shade].forEach(v => {
       v.setAttribute('width', 402);
       v.setAttribute('height', L.H);
       v.innerHTML = '';
@@ -93,7 +101,25 @@ window.HXA = window.HXA || {};
     const B = 'rgb(' + (P.state.colour || HXA.Plates.lamps(DB.beamCool)).beam.join(',') + ')';
     defs(svg);
     socket(svg, B);
-    if (open && P.state.plates.length) drawDeck(deck, B);
+    if (open && P.state.plates.length) {
+      drawShade(shade);
+      drawDeck(deck, B);
+    }
+  }
+
+  // the deck's smoked glass: the photo under the deck darkens while the deck is up, so the letters read on any
+  // picture; it fades in from the top edge, and goes away with the deck (the picture is untouched underneath)
+  function drawShade(svg) {
+    const T = L.deckTop,
+      D = L.deckBottom,
+      d = el('defs', {}, svg),
+      g = el('linearGradient', { id: 'shadeFill', x1: 0, y1: 0, x2: 0, y2: 1 }, d);
+    el('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': 0.38 }, g);
+    el('stop', { offset: 0.18, 'stop-color': '#000', 'stop-opacity': 0.62 }, g);
+    el('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0.74 }, g);
+    const l = edgeX(-1, T),
+      r = edgeX(1, T);
+    el('path', { d: `M${l} ${T}L${r} ${T}L${edgeX(1, D)} ${D}L${edgeX(-1, D)} ${D}Z`, fill: 'url(#shadeFill)' }, svg);
   }
 
   function defs(svg) {
@@ -194,5 +220,5 @@ window.HXA = window.HXA || {};
     );
   }
 
-  HXA.Light = { L, layout, plateRect, edgeX, applyColour, drawLight, xGlyph };
+  HXA.Light = { L, layout, setDeck, plateRect, edgeX, applyColour, drawLight, xGlyph };
 })();

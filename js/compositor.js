@@ -102,10 +102,14 @@ window.HXA = window.HXA || {};
   // every visible layer, bottom first; returns [the target holding the finished stack, the spare one]
   function stack(w, h) {
     ensureTargets(w, h);
+    return stackInto(pingB, pingA);
+  }
+
+  function stackInto(a, b) {
     const plates = P.state.plates,
       base = plates[0];
-    let from = pingB,
-      to = pingA;
+    let from = a,
+      to = b;
     plates.forEach((p, i) => {
       if (p.hidden && i > 0) return;
       drawPlate(p, i, texFor(p), from, to, base);
@@ -165,6 +169,33 @@ window.HXA = window.HXA || {};
     }
     t.sort((a, b) => a - b);
     return t[5];
+  }
+
+  // the picks: your layers with one effect each, small, as pictures the effects strip can show;
+  // made when the effects open, never while a slider moves
+  function previews(effects, w, h) {
+    if (!P.state.plates.length) return [];
+    const gl = ctx.gl,
+      a = HXA.GL.target(ctx, w, h),
+      b = HXA.GL.target(ctx, w, h),
+      out = [];
+    try {
+      for (const e of effects) {
+        const [layers, spare] = stackInto(a, b);
+        const [res] = HXA.FX.run(ctx, [e], layers, spare);
+        const px = new Uint8ClampedArray(w * h * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        flipRows(px, w, h);
+        out.push(new ImageData(px, w, h));
+      }
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      HXA.GL.free(ctx, a);
+      HXA.GL.free(ctx, b);
+    }
+    request();
+    return out;
   }
 
   // ── 4. the full-size stack for saving ───────────────────────────
@@ -295,6 +326,7 @@ window.HXA = window.HXA || {};
     readOut,
     restore,
     maskUniforms,
+    previews,
     placeOf: i => (i === 0 ? [1, 1, 0, 0] : place(P.state.plates[i], P.state.plates[0])),
     free: t => HXA.GL.free(ctx, t),
     maxSize: () => ctx.maxSize,

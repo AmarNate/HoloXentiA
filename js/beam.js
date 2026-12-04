@@ -2,8 +2,7 @@
  * Contents:
  *   1. the parts: a lamp word, a row of words, the dial, the slider, the value line, the hint line, a tap that knows a hold
  *   2. layers: the stack as a row (the photo first); add, mask, hide, remove in the row under it
- *   3. effects: the effects as a row, in the order the light passes through; add, mask, hide, remove under it
- *   4. the picker: every effect on a dial; add it or cancel
+ *   3. effects: the picks (every effect as a preview of your picture with it); its options; mask, hide, remove
  *   5. the mask: size and feather on the dial; back, invert and remove under it
  *   6. save: original / 4:5 post / 9:16 story; camera roll and instagram
  *   7. adjust and looks: say plainly they land in α0.3
@@ -83,7 +82,7 @@ window.HXA = window.HXA || {};
   // a row of words inside the deck, centred, held inside its edges; it scrolls sideways if it ever runs long
   // items: { text, lit, dim, tap, hold, label }
   function row(rowY, items, cls) {
-    const y = Li.L.deckTop + rowY,
+    const y = Li.L.rowsTop + rowY,
       x0 = Li.edgeX(-1, y + 10) + 10,
       x1 = Li.edgeX(1, y + 10) - 10,
       box = document.createElement('div');
@@ -103,7 +102,7 @@ window.HXA = window.HXA || {};
   // the dial: a row of names on one strip, the chosen one lit in the middle, the rest fading into the beam's edges;
   // swipe to turn it (it settles on the nearest), or tap a name you can see; ids go in, the chosen id comes out
   function dial(ids, selected, pick) {
-    const y = Li.L.deckTop + DB.rows.params,
+    const y = Li.L.rowsTop + DB.rows.params,
       w = Math.min(Li.edgeX(1, y) - Li.edgeX(-1, y) - 16, 320),
       box = document.createElement('div'),
       strip = document.createElement('div');
@@ -169,7 +168,7 @@ window.HXA = window.HXA || {};
   // a straight-line slider; v and the change are 0..1
   function slider(v, change, label) {
     const p = Li.L.plate,
-      y = Li.L.deckTop + DB.rows.slider,
+      y = Li.L.rowsTop + DB.rows.slider,
       x0 = Math.max(p.x + 38, Li.edgeX(-1, y) + 14),
       w = Math.min(p.x + p.w - 38, Li.edgeX(1, y) - 14) - x0,
       t = document.createElement('div');
@@ -208,14 +207,14 @@ window.HXA = window.HXA || {};
     v.id = 'valueLine';
     v.textContent = text;
     v.style.left = '101px';
-    v.style.top = Li.L.deckTop + DB.rows.value - 2 + 'px';
+    v.style.top = Li.L.rowsTop + DB.rows.value - 2 + 'px';
     root.appendChild(v);
     return v;
   }
 
   // what the thing in use does, in one or two short lines, held inside the beam's edges
   function hint(text) {
-    const y = Li.L.deckTop + DB.rows.hint,
+    const y = Li.L.rowsTop + DB.rows.hint,
       x0 = Li.edgeX(-1, y + 13) + 10,
       x1 = Li.edgeX(1, y + 13) - 10,
       h = document.createElement('div');
@@ -233,7 +232,7 @@ window.HXA = window.HXA || {};
     const b = word(p.name + ' · rename', true, null, () => HXA.App.rename(i), null, 'Rename ' + p.name);
     b.classList.add('value');
     b.style.left = '101px';
-    b.style.top = Li.L.deckTop + DB.rows.value - 8 + 'px';
+    b.style.top = Li.L.rowsTop + DB.rows.value - 8 + 'px';
     b.style.height = '28px';
     root.appendChild(b);
   }
@@ -337,7 +336,7 @@ window.HXA = window.HXA || {};
 
   // the hold menu's actions, as plain words where the dial sits
   function dialOfActions(names, act) {
-    const y = Li.L.deckTop + DB.rows.params,
+    const y = Li.L.rowsTop + DB.rows.params,
       box = document.createElement('div');
     box.className = 'deckRow menu';
     box.style.left = '101px';
@@ -368,20 +367,76 @@ window.HXA = window.HXA || {};
     }));
   }
 
+  // the picks: every effect as a small preview of your picture with it, in a strip across the top of the deck;
+  // the ones in your stack are lit and numbered in the order the light passes through them
+  function picks() {
+    const y = Li.L.deckTop + 8,
+      x0 = Li.edgeX(-1, y + 60) + 6,
+      x1 = Li.edgeX(1, y + 60) - 6,
+      strip = document.createElement('div'),
+      shots = HXA.App.previews();
+    strip.className = 'picks';
+    strip.style.left = x0 + 'px';
+    strip.style.width = x1 - x0 + 'px';
+    strip.style.top = y + 'px';
+    DB.effectOrder.forEach((id, k) => strip.appendChild(pick(id, shots[k])));
+    root.appendChild(strip);
+    const sel = strip.querySelector('.pick.sel');
+    if (sel) strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
+  }
+
+  function pick(id, shot) {
+    const st = P.state,
+      at = st.effects.findIndex(e => e.id === id),
+      on = at >= 0,
+      sel = on && at === st.fxSel,
+      b = document.createElement('button');
+    b.className = 'pick' + (on ? ' on' : '') + (sel ? ' sel' : '');
+    b.dataset.id = id;
+    const c = document.createElement('canvas');
+    if (shot) {
+      c.width = shot.width;
+      c.height = shot.height;
+      c.getContext('2d').putImageData(shot, 0, 0);
+    }
+    const name = document.createElement('span');
+    name.className = 'name ' + (sel ? 'lit' : 'off');
+    name.textContent = T.name(id);
+    b.append(c, name);
+    if (on) {
+      const n = document.createElement('span');
+      n.className = 'order lit';
+      n.textContent = at + 1;
+      b.appendChild(n);
+    }
+    const tap = () => {
+      if (actionsFor >= 100) actionsFor = -1;
+      if (on) HXA.App.selectEffect(at);
+      else HXA.App.addEffect(id);
+    };
+    const hold = () => {
+      actionsFor = 100 + at;
+      HXA.App.selectEffect(at);
+    };
+    onPress(b, tap, on ? hold : null);
+    b.setAttribute('aria-label', T.name(id) + (on ? ', number ' + (at + 1) + ' in your stack' : '') + ': ' + T.hint(id));
+    return b;
+  }
+
   function effectRows() {
     const st = P.state;
+    picks();
     if (!st.effects.length) {
-      value('no effects yet', false);
-      hint('tap + effect to add one');
-      row(DB.rows.actions, [{ text: '+ effect', tap: () => HXA.App.setMode('picker'), label: 'Add an effect' }], 'actions');
+      value('pick an effect', false);
+      hint('tap a picture above to add its effect');
       return;
     }
     const e = st.effects[st.fxSel],
       def = DB.effects[e.id];
     if (actionsFor === 100 + st.fxSel) {
       dialOfActions(['earlier', 'later'], a => HXA.App.effectAction(st.fxSel, a === 'later' ? 'up' : 'down'));
-      value(T.name(e.id), true);
-      hint('the light passes through them left to right');
+      value(T.name(e.id) + ' · ' + (st.fxSel + 1) + ' of ' + st.effects.length, true);
+      hint('the light passes through them in number order');
     } else {
       const ids = def.p.map(([k]) => e.id + '.' + k);
       dial(ids, e.id + '.' + e.param, id => HXA.App.setEffectParam(id.split('.')[1]));
@@ -390,39 +445,13 @@ window.HXA = window.HXA || {};
       value(shown(e.v[k], unit), true);
       hint(def.centre ? T.hint(e.id) : T.hint(e.id + '.' + k));
     }
-    row(DB.rows.list, effectList(true));
-    const m = e.mask,
-      acts = [];
-    if (st.effects.length < DB.limits.effects)
-      acts.push({ text: '+ effect', tap: () => HXA.App.setMode('picker'), label: 'Add an effect' });
-    acts.push({
-      text: m ? (m.invert ? 'mask · inv' : 'mask · on') : 'mask',
-      tap: () => HXA.App.openMask('effect'),
-      label: 'Mask on this effect'
-    });
-    acts.push({
-      text: e.hidden ? 'show' : 'hide',
-      tap: () => HXA.App.effectAction(st.fxSel, e.hidden ? 'show' : 'hide'),
-      label: 'Hide or show'
-    });
-    acts.push(sure('remove', e, () => HXA.App.effectAction(st.fxSel, 'remove'), 'Remove this effect'));
-    row(DB.rows.actions, acts, 'actions');
-  }
-
-  // ── 4. the picker ───────────────────────────────────────────────
-
-  function pickerRows() {
-    const st = P.state,
-      ids = DB.effectOrder;
-    dial(ids, st.pickAt, id => HXA.App.pickerAt(id));
-    value(ids.indexOf(st.pickAt) + 1 + ' of ' + ids.length + ' · swipe', false);
-    hint(T.hint(st.pickAt));
-    row(DB.rows.list, effectList(false));
+    const m = e.mask;
     row(
       DB.rows.actions,
       [
-        { text: 'add ' + T.name(st.pickAt), lit: true, tap: () => HXA.App.addEffect(st.pickAt), label: 'Add ' + T.name(st.pickAt) },
-        { text: 'cancel', tap: () => HXA.App.setMode('effects'), label: 'Back without adding' }
+        { text: m ? (m.invert ? 'mask · inv' : 'mask · on') : 'mask', tap: () => HXA.App.openMask('effect'), label: 'Mask on this effect' },
+        { text: e.hidden ? 'show' : 'hide', tap: () => HXA.App.effectAction(st.fxSel, e.hidden ? 'show' : 'hide'), label: 'Hide or show' },
+        sure('remove', e, () => HXA.App.effectAction(st.fxSel, 'remove'), 'Remove this effect')
       ],
       'actions'
     );
@@ -511,7 +540,6 @@ window.HXA = window.HXA || {};
     pullDown();
     if (mode === 'layers') layerRows();
     else if (mode === 'effects') effectRows();
-    else if (mode === 'picker') pickerRows();
     else if (mode === 'mask') maskRows();
     else if (mode === 'save') saveRows(note);
     else laterRows(mode);

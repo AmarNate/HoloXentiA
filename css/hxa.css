@@ -82,7 +82,16 @@ body {
   background: #000; /* pitch black: the finished picture is always judged against black (his ruling, 4 Dec) */
 }
 
-/* the deck is light cast over the photo: it can only add light, never dim the picture under it */
+/* the deck's smoked glass, under its light: the letters read on any picture; it leaves with the deck */
+#deckShade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* the deck's light, cast over its glass */
 #deckLight {
   position: absolute;
   left: 0;
@@ -209,37 +218,6 @@ button:disabled {
   pointer-events: auto;
 }
 
-#beam.bloom,
-#light.bloom {
-  animation: bloom 0.32s steps(1, end) 1 both;
-}
-
-@keyframes bloom {
-  0% {
-    opacity: 0;
-  }
-
-  25% {
-    opacity: 0.7;
-  }
-
-  40% {
-    opacity: 0.15;
-  }
-
-  60% {
-    opacity: 1;
-  }
-
-  75% {
-    opacity: 0.55;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
 .params {
   position: absolute;
   display: flex;
@@ -266,6 +244,91 @@ button:disabled {
   left: 10px;
   width: 382px;
   touch-action: none;
+}
+
+/* the picks: every effect as a small preview of your picture with it, a strip across the top of the deck */
+.picks {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  height: 66px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+
+.picks::-webkit-scrollbar {
+  display: none;
+}
+
+.pick {
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 66px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: 'HXA Doto', ui-monospace, monospace;
+  font-weight: 900;
+}
+
+.pick canvas {
+  display: block;
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 3px;
+  outline: 1px solid rgba(var(--beam), 0.25);
+  opacity: 0.75;
+}
+
+/* in your stack: the pane is lit; the one you are working on carries the full frame of light */
+.pick.on canvas {
+  opacity: 1;
+  outline-color: rgba(var(--beam), 0.6);
+}
+
+.pick.sel canvas {
+  outline: 1.5px solid var(--core);
+  box-shadow:
+    0 0 8px rgba(var(--beam), 0.9),
+    0 0 18px rgba(var(--beam), 0.45);
+}
+
+.pick .name {
+  display: block;
+  margin-top: 3px;
+  font-size: 8.5px;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: visible;
+  text-align: center;
+}
+
+.pick .order {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 10px;
+}
+
+/* the deck fades up out of the X when the tools open */
+.rise {
+  animation: rise 0.26s ease-out both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* a row of words inside the deck: centred, room between the words; scrolls sideways if it ever runs long */
@@ -577,7 +640,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #beam.bloom,
+  .rise,
   #x.idle svg,
   .spark {
     animation: none !important;
