@@ -1,7 +1,8 @@
 /* HXA · touch
  * Contents:
- *   1. the overlay on the photo: the shutter (thin dashed lines only) and the post/story frame guide
- *   2. hands on the photo: drag moves what is selected (a plate, its shutter, the save frame), pinch scales a plate
+ *   1. the overlay on the photo: the mask (thin dashed lines only), the zoom blur's centre, the post/story frame guide
+ *   2. hands on the photo: drag moves what is selected (a layer, a mask, the zoom centre, the save frame),
+ *      pinch scales a layer
  * Nothing drawn here ever covers or dims the photo: lines only.
  */
 window.HXA = window.HXA || {};
@@ -21,12 +22,29 @@ window.HXA = window.HXA || {};
     svg.setAttribute('height', Li.L.H);
     svg.innerHTML = '';
     if (!P.state.plates.length) return;
-    if (mode === 'shutter') shutterLines(svg, p);
-    if (mode === 'export') cropGuide(svg, p);
+    if (mode === 'mask') shutterLines(svg, p);
+    if (mode === 'save') cropGuide(svg, p);
+    const z = zoomSelected();
+    if (mode === 'effects' && z) centreRing(svg, p, z.centre);
+  }
+
+  function zoomSelected() {
+    const e = P.state.effects[P.state.fxSel];
+    return e && e.id === 'zoom' && !e.hidden ? e : null;
+  }
+
+  // the zoom blur's centre: a ring with a cross, drag it on the photo
+  function centreRing(svg, p, c) {
+    const x = p.x + c.x * p.w,
+      y = p.y + c.y * p.h;
+    svg.innerHTML +=
+      `<g style="filter: drop-shadow(0 0 2px rgba(var(--beam),0.9))">` +
+      `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--core)" stroke-width="1.2"/>` +
+      `<path d="M${x - 4} ${y}H${x + 4}M${x} ${y - 4}V${y + 4}" stroke="var(--core)" stroke-width="1"/></g>`;
   }
 
   function shutterLines(svg, p) {
-    const s = P.state.plates[P.state.sel].shutter;
+    const s = HXA.App.maskOwner().mask;
     const cx = p.x + s.cx * p.w,
       cy = p.y + s.cy * p.h;
     const rx = (s.size * Math.min(p.w, p.h)) / 2,
@@ -66,7 +84,8 @@ window.HXA = window.HXA || {};
     return {
       move: { ...p.move },
       scale: p.scale,
-      shutter: p.shutter && { cx: p.shutter.cx, cy: p.shutter.cy },
+      shutter: st.mode === 'mask' && HXA.App.maskOwner().mask ? { ...HXA.App.maskOwner().mask } : null,
+      centre: zoomSelected() ? { ...zoomSelected().centre } : null,
       crop: { ...st.crop },
       pts: [...pts.values()].map(v => ({ ...v }))
     };
@@ -92,23 +111,28 @@ window.HXA = window.HXA || {};
       now = [...pts.values()][0];
     const dx = (now.x - a.x) / pw,
       dy = (now.y - a.y) / ph;
-    if (mode === 'shutter' && plate.shutter) {
-      plate.shutter.cx = clamp(start.shutter.cx + dx, 0, 1);
-      plate.shutter.cy = clamp(start.shutter.cy + dy, 0, 1);
-    } else if (mode === 'export' && !HXA.App.isBusy()) {
+    if (mode === 'mask' && start.shutter) {
+      const m = HXA.App.maskOwner().mask;
+      m.cx = clamp(start.shutter.cx + dx, 0, 1);
+      m.cy = clamp(start.shutter.cy + dy, 0, 1);
+    } else if (mode === 'effects' && start.centre) {
+      const z = zoomSelected();
+      z.centre.x = clamp(start.centre.x + dx, 0, 1);
+      z.centre.y = clamp(start.centre.y + dy, 0, 1);
+    } else if (mode === 'save' && !HXA.App.isBusy()) {
       // the frame's centre stays where the whole frame fits, so dragging back never meets a dead zone
       const r = HXA.Export.cropRect();
       st.crop.x = clamp(start.crop.x + dx, r.w / 2, 1 - r.w / 2);
       st.crop.y = clamp(start.crop.y + dy, r.h / 2, 1 - r.h / 2);
       HXA.Export.clear();
-    } else if (mode === 'plates' && st.sel > 0) {
+    } else if (mode === 'layers' && st.sel > 0) {
       if (pts.size > 1 && start.pts.length > 1) plate.scale = clamp((start.scale * spread()) / spread(start.pts), 0.2, 6);
       else {
         plate.move.x = start.move.x + dx;
         plate.move.y = start.move.y + dy;
       }
     } else return;
-    HXA.App.changed(mode === 'export' ? 'crop' : 'picture');
+    HXA.App.changed(mode === 'save' ? 'crop' : 'picture');
   }
 
   function spread(list) {

@@ -1,6 +1,6 @@
-/* HXA · plates
+/* HXA · plates (the layers)
  * Contents:
- *   1. the state: the plates, which one is selected, the shutter on each
+ *   1. the state: the layers, the effects, what is selected, the mask on each
  *   2. loading a photo: decode, keep the original file for saving, a working copy for the screen
  *   3. the beam colour: the light read from the base photo, and the lamp colours made from it
  */
@@ -13,9 +13,13 @@ window.HXA = window.HXA || {};
   // ── 1. the state ────────────────────────────────────────────────
 
   const state = {
-    plates: [], // bottom first: plates[0] is the base
-    sel: 0, // the selected plate
-    mode: 'closed', // closed | plates | shutter | export
+    plates: [], // the layers, bottom first: plates[0] is the photo, the frame everything sits on
+    sel: 0, // the selected layer
+    effects: [], // first to last, in the order the light passes through
+    fxSel: 0, // the selected effect
+    pickAt: 'glow', // where the effect picker's dial rests
+    mode: 'closed', // closed | layers | effects | picker | mask | save | adjust | looks
+    maskOf: 'layer', // whose mask is open: 'layer' or 'effect'
     shutterParam: 'feather',
     ratio: 'post',
     crop: { x: 0.5, y: 0.5 }, // where the post/story frame sits on the photo (its centre, frame units)
@@ -23,7 +27,7 @@ window.HXA = window.HXA || {};
     colour: null
   };
 
-  function newShutter() {
+  function newMask() {
     const s = DB.shutter;
     return { on: true, cx: s.cx, cy: s.cy, size: s.size, feather: s.featherAt1080, invert: false };
   }
@@ -33,7 +37,7 @@ window.HXA = window.HXA || {};
     p.opacity = 1;
     p.scale = 1;
     p.move = { x: 0, y: 0 };
-    p.shutter = null;
+    p.mask = null;
     p.hidden = false;
     p.name = p.name || nextName();
     state.plates.push(p);
@@ -41,9 +45,10 @@ window.HXA = window.HXA || {};
     if (state.plates.length === 1) state.colour = beamColour(p.work);
   }
 
-  // plate 1, plate 2 … the first number not in use; he can rename any of them
+  // the first picture is 'photo'; the rest layer 2, layer 3 … the first number not in use; he can rename any of them
   function nextName() {
-    for (let n = 1; ; n++) if (!state.plates.some(p => p.name === 'plate ' + n)) return 'plate ' + n;
+    if (!state.plates.length) return 'photo';
+    for (let n = 2; ; n++) if (!state.plates.some(p => p.name === 'layer ' + n)) return 'layer ' + n;
   }
 
   function removePlate(i) {
@@ -161,5 +166,5 @@ window.HXA = window.HXA || {};
     return p.map(Math.round);
   }
 
-  HXA.Plates = { state, decode, addPlate, removePlate, movePlate, load, newShutter, beamColour, lamps, liftToContrast };
+  HXA.Plates = { state, decode, addPlate, removePlate, movePlate, load, newMask, beamColour, lamps, liftToContrast };
 })();

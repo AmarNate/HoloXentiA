@@ -51,7 +51,12 @@ const changedPx = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 2 ? 
 const diff = (a, b) => a.fp.reduce((t, v, i) => t + Math.abs(v - b.fp[i]), 0) / a.fp.length + Math.abs(a.mean - b.mean);
 const settle = p => p.waitForTimeout(250);
 const tapText = async (p, t) => {
-  await p.locator('#beam button', { hasText: t }).first().click();
+  // the name must start the button's text, so 'mask' never hits a layer whose note says 'masked'
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await p
+    .locator('#beam button', { hasText: new RegExp('^\\s*' + esc) })
+    .first()
+    .click();
   await settle(p);
 };
 
@@ -115,7 +120,7 @@ async function run() {
   const three = await picture(p),
     n = await p.evaluate(() => HXA.Plates.state.plates.length);
   log(
-    '+ plate (two at once)',
+    '+ layer (two at once)',
     'adds both on top, screen',
     `${n} plates, picture moved ${diff(base, three).toFixed(1)}, mean ${base.mean.toFixed(1)} -> ${three.mean.toFixed(1)}`,
     n === 3 && three.mean > base.mean ? 'PASS' : 'FAIL'
@@ -137,7 +142,9 @@ async function run() {
   await plateMenu(p);
   await moveAndPinch(p, ctx);
   await reviewFixes(p);
-  await shutter(p, shot);
+  await mask(p, shot);
+  await effects(p, shot);
+  await readable(p, shot);
   await chrome(p, shot);
   await save(p, shot);
   await guide(p, shot);
@@ -207,52 +214,52 @@ async function opacity(p) {
     'opacity slider',
     'plate fades, value follows',
     `value ${v}, picture moved ${diff(before, after).toFixed(1)}`,
-    Number(v) > 10 && Number(v) < 30 && diff(before, after) > 1 ? 'PASS' : 'FAIL'
+    parseInt(v.replace(/\D+/g, ''), 10) > 10 && parseInt(v.replace(/\D+/g, ''), 10) < 30 && diff(before, after) > 1 ? 'PASS' : 'FAIL'
   );
   await p.mouse.click(t.x + t.width - 1, t.y + t.height / 2);
   await settle(p);
 }
 
 async function plateMenu(p) {
-  await tapText(p, 'plate 2');
+  await tapText(p, 'layer 2');
   const sel = await p.evaluate(() => HXA.Plates.state.sel);
-  log('tap a plate name', 'selects it', `selected index ${sel}`, sel === 1 ? 'PASS' : 'FAIL');
-  await hold(p, p.locator('#beam button', { hasText: 'plate 2' }).first());
+  log('tap a layer name', 'selects it', `selected index ${sel}`, sel === 1 ? 'PASS' : 'FAIL');
+  await hold(p, p.locator('#beam button', { hasText: 'layer 2' }).first());
   const menu = await p.locator('#beam .params button').allTextContents();
-  log('hold a plate name', 'up / down / hide / remove', menu.join(' / '), menu.join() === 'up,down,hide,remove' ? 'PASS' : 'FAIL');
+  log('hold a layer name', 'up / down and rename', menu.join(' / '), menu.join() === 'up,down' ? 'PASS' : 'FAIL');
+  await tapText(p, 'layer 2');
   const a = await picture(p);
   await tapText(p, 'hide');
   const h = await picture(p);
-  log('hide', 'plate disappears from the picture', `moved ${diff(a, h).toFixed(1)}`, diff(a, h) > 1 ? 'PASS' : 'FAIL');
-  await hold(p, p.locator('#beam button', { hasText: 'plate 2' }).first());
+  log('hide (right side)', 'layer disappears from the picture', `moved ${diff(a, h).toFixed(1)}`, diff(a, h) > 1 ? 'PASS' : 'FAIL');
   await tapText(p, 'show');
   const s = await picture(p);
-  log('show', 'plate comes back', `diff to before hide ${diff(a, s).toFixed(2)}`, diff(a, s) < 0.5 ? 'PASS' : 'FAIL');
-  await hold(p, p.locator('#beam button', { hasText: 'plate 2' }).first());
+  log('show', 'layer comes back', `diff to before hide ${diff(a, s).toFixed(2)}`, diff(a, s) < 0.5 ? 'PASS' : 'FAIL');
+  await hold(p, p.locator('#beam button', { hasText: 'layer 2' }).first());
   await tapText(p, 'up');
   const order = await p.evaluate(() => HXA.Plates.state.plates.map(x => x.name).join(','));
-  log('up', 'plate moves up the stack', order, order === 'plate 1,plate 3,plate 2' ? 'PASS' : 'FAIL');
-  await hold(p, p.locator('#beam button', { hasText: 'plate 2' }).first());
+  log('up', 'layer moves up the stack', order, order === 'photo,layer 3,layer 2' ? 'PASS' : 'FAIL');
+  await hold(p, p.locator('#beam button', { hasText: 'layer 2' }).first());
   await tapText(p, 'down');
   const back = await p.evaluate(() => HXA.Plates.state.plates.map(x => x.name).join(','));
-  log('down', 'plate moves down the stack', back, back === 'plate 1,plate 2,plate 3' ? 'PASS' : 'FAIL');
+  log('down', 'layer moves down the stack', back, back === 'photo,layer 2,layer 3' ? 'PASS' : 'FAIL');
   p.once('dialog', d => d.accept('tendrils'));
-  await hold(p, p.locator('#beam button', { hasText: 'plate 2' }).first());
+  await hold(p, p.locator('#beam button', { hasText: 'layer 2' }).first());
   await p.locator('#beam button', { hasText: 'rename' }).click();
   await settle(p);
   const nm = await p.evaluate(() => HXA.Plates.state.plates[1].name);
-  log('rename', 'the plate takes the new name', nm, nm === 'tendrils' ? 'PASS' : 'FAIL');
+  log('rename', 'the layer takes the new name', nm, nm === 'tendrils' ? 'PASS' : 'FAIL');
 }
 
 async function moveAndPinch(p, ctx) {
-  await tapText(p, 'plate 3');
+  await tapText(p, 'layer 3');
   const a = await picture(p);
   await drag(p, '#touch', 40, 30);
   const m = await picture(p);
   const mv = await p.evaluate(() => HXA.Plates.state.plates[2].move);
   log(
-    'drag on photo (plate selected)',
-    'moves that plate',
+    'drag on photo (layer selected)',
+    'moves that layer',
     `move ${mv.x.toFixed(3)},${mv.y.toFixed(3)}, picture moved ${diff(a, m).toFixed(1)}`,
     mv.x > 0 && diff(a, m) > 1 ? 'PASS' : 'FAIL'
   );
@@ -269,7 +276,7 @@ async function moveAndPinch(p, ctx) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await settle(p);
   const sc = await p.evaluate(() => HXA.Plates.state.plates[2].scale);
-  log('pinch on photo (plate selected)', 'sizes that plate', `scale ${sc.toFixed(2)}`, sc > 1.5 ? 'PASS' : 'FAIL');
+  log('pinch on photo (layer selected)', 'sizes that layer', `scale ${sc.toFixed(2)}`, sc > 1.5 ? 'PASS' : 'FAIL');
   await p.evaluate(() => {
     const q = HXA.Plates.state.plates[2];
     q.scale = 1;
@@ -281,14 +288,15 @@ async function moveAndPinch(p, ctx) {
 
 // the independent review's findings, each proven fixed
 async function reviewFixes(p) {
-  await tapText(p, 'plate 1');
-  await hold(p, p.locator('#beam button', { hasText: 'plate 1' }).first());
-  const baseMenu = await p.locator('#beam .params button').allTextContents();
+  await tapText(p, 'photo');
+  await hold(p, p.locator('#beam button', { hasText: 'photo' }).first());
+  const baseMenu = await p.locator('#beam .params button').allTextContents(),
+    right = await p.locator('#beam button', { hasText: 'hide' }).count();
   log(
-    'hold the base plate',
-    'up / remove only (the base cannot be hidden or moved down)',
-    baseMenu.join(' / '),
-    baseMenu.join() === 'up,remove' ? 'PASS' : 'FAIL'
+    'hold the photo (bottom layer)',
+    'up only; no hide (the frame cannot be hidden or moved down)',
+    `${baseMenu.join(' / ')}, hide rows ${right}`,
+    baseMenu.join() === 'up' && right === 0 ? 'PASS' : 'FAIL'
   );
   await p.mouse.click(5, 5);
   await settle(p);
@@ -306,7 +314,7 @@ async function reviewFixes(p) {
     return { place: s.plates.length && HXA.Compositor.placeOf(0) };
   });
   log(
-    'a moved plate moved down to base',
+    'a moved layer moved down to the bottom',
     'it frames the photo: drawn unmoved and unsized',
     JSON.stringify(reset),
     reset.place.join() === '1,1,0,0' ? 'PASS' : 'FAIL'
@@ -336,29 +344,36 @@ async function reviewFixes(p) {
   const after = await picture(p);
   log(
     'graphics dropped and restored',
-    'the plates come back without a reload',
+    'the layers come back without a reload',
     `plates ${lost}, diff to just before the drop ${diff(ready, after).toFixed(2)}`,
     lost === 3 && diff(ready, after) < 1 ? 'PASS' : 'FAIL'
   );
 }
 
-async function shutter(p, shot) {
-  await tapText(p, 'plate 3');
+// a name on a dial, tapped where it shows (the dial's words are not buttons of their own)
+async function dialTo(p, name) {
+  const b = await p.locator('.dial .word', { hasText: name }).first().boundingBox();
+  await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle(p);
+}
+
+async function mask(p, shot) {
+  await tapText(p, 'layer 3');
   const a = await picture(p);
-  await tapText(p, 'shutter');
+  await tapText(p, 'mask');
   const s = await picture(p),
     mode = await p.evaluate(() => HXA.Plates.state.mode);
   const ell = await p.locator('#over ellipse').count();
   log(
-    'shutter (open, first time)',
-    'adds a shutter, shows it as dashed lines',
+    'mask on a layer (first time)',
+    'adds an oval mask, shows it as dashed lines',
     `mode ${mode}, ${ell} lines, picture moved ${diff(a, s).toFixed(1)}`,
-    mode === 'shutter' && ell === 2 && diff(a, s) > 1 ? 'PASS' : 'FAIL'
+    mode === 'mask' && ell === 2 && diff(a, s) > 1 ? 'PASS' : 'FAIL'
   );
-  await shot('04_shutter');
+  await shot('04_mask');
   await tapText(p, 'invert');
   const inv = await picture(p);
-  log('invert', 'plate lands outside the shape instead', `moved ${diff(s, inv).toFixed(1)}`, diff(s, inv) > 1 ? 'PASS' : 'FAIL');
+  log('invert', 'the layer shows outside the oval instead', `moved ${diff(s, inv).toFixed(1)}`, diff(s, inv) > 1 ? 'PASS' : 'FAIL');
   const t = await p.locator('#beam .track').boundingBox(),
     g0 = await grab(p);
   await p.mouse.click(t.x + t.width * 0.9, t.y + t.height / 2);
@@ -370,45 +385,225 @@ async function shutter(p, shot) {
     `${await p.locator('#valueLine').textContent()}, ${changedPx(g0, g1)} pixels changed`,
     changedPx(g0, g1) > 500 ? 'PASS' : 'FAIL'
   );
-  await tapText(p, 'size');
+  await dialTo(p, 'size');
   await p.mouse.click(t.x + t.width * 0.2, t.y + t.height / 2);
   await settle(p);
   const g2 = await grab(p);
   log(
-    'size slider',
-    'shape grows or shrinks, value in %',
+    'size (dial) and its slider',
+    'oval grows or shrinks, value in %',
     `${await p.locator('#valueLine').textContent()}, ${changedPx(g1, g2)} pixels changed`,
     changedPx(g1, g2) > 500 ? 'PASS' : 'FAIL'
   );
-  const c0 = await p.evaluate(() => ({ ...HXA.Plates.state.plates[HXA.Plates.state.sel].shutter }));
+  const c0 = await p.evaluate(() => ({ ...HXA.App.maskOwner().mask }));
   await drag(p, '#touch', -30, 40);
-  const c1 = await p.evaluate(() => ({ ...HXA.Plates.state.plates[HXA.Plates.state.sel].shutter }));
+  const c1 = await p.evaluate(() => ({ ...HXA.App.maskOwner().mask }));
   log(
-    'drag on photo (shutter open)',
-    'moves the shutter',
+    'drag on photo (mask open)',
+    'moves the oval',
     `centre ${c0.cx.toFixed(2)},${c0.cy.toFixed(2)} -> ${c1.cx.toFixed(2)},${c1.cy.toFixed(2)}`,
     c1.cx < c0.cx && c1.cy > c0.cy ? 'PASS' : 'FAIL'
   );
-  await shot('05_shutter_moved');
-  await p.locator('#beam button', { hasText: 'plate 3' }).last().click();
-  await settle(p);
+  await shot('05_mask_moved');
+  await tapText(p, '‹ layer 3');
   const back = await p.evaluate(() => HXA.Plates.state.mode);
-  log('plate name on the right (shutter open)', 'back to the plate', `mode ${back}`, back === 'plates' ? 'PASS' : 'FAIL');
-  await tapText(p, 'shutter');
+  log('‹ name (mask open)', 'back to the layer', `mode ${back}`, back === 'layers' ? 'PASS' : 'FAIL');
+  await tapText(p, 'mask');
   await p.locator('#beam button', { hasText: 'tendrils' }).first().click();
   await settle(p);
   const m2 = await p.evaluate(() => HXA.Plates.state.mode);
-  log('tap a plate with no shutter (shutter open)', 'selects it, back to its plate rows', `mode ${m2}`, m2 === 'plates' ? 'PASS' : 'FAIL');
-  await tapText(p, 'plate 3');
-  await tapText(p, 'shutter');
-  await hold(p, p.locator('#beam button', { hasText: 'shutter' }).last());
-  const gone = await p.evaluate(() => HXA.Plates.state.plates[2].shutter),
+  log('tap a layer with no mask (mask open)', 'selects it, back to the layers', `mode ${m2}`, m2 === 'layers' ? 'PASS' : 'FAIL');
+  await tapText(p, 'layer 3');
+  await tapText(p, 'mask');
+  await tapText(p, 'remove mask');
+  const asked = await p.locator('#beam button', { hasText: 'sure? tap' }).count();
+  await tapText(p, 'sure? tap');
+  const gone = await p.evaluate(() => HXA.Plates.state.plates[2].mask),
     r = await picture(p);
   log(
-    'hold shutter',
-    'removes it, picture as before',
-    `shutter ${gone}, diff to before ${diff(a, r).toFixed(2)}`,
-    !gone && diff(a, r) < 0.5 ? 'PASS' : 'FAIL'
+    'remove mask',
+    'asks once more, then removes it; picture as before',
+    `asked ${asked}, mask ${gone}, diff to before ${diff(a, r).toFixed(2)}`,
+    asked === 1 && !gone && diff(a, r) < 0.5 ? 'PASS' : 'FAIL'
+  );
+}
+
+// effects: the picker, every effect changing the picture, options, hide, order, a mask on an effect, the zoom centre
+async function effects(p, shot) {
+  await p.locator('#sec-effects').click();
+  await settle(p);
+  const empty = await p.locator('#valueLine').textContent();
+  log('effects (none yet)', 'says so, offers + effect', empty, empty === 'no effects yet' ? 'PASS' : 'FAIL');
+  await tapText(p, '+ effect');
+  const ids = await p.evaluate(() => HXA.DB.effectOrder),
+    dialWords = await p.locator('.dial .word').count();
+  log('+ effect', 'the picker: every effect on a dial', `${dialWords} on the dial`, dialWords === ids.length ? 'PASS' : 'FAIL');
+  await shot('06a_picker');
+  await dialTo(p, 'zoom blur');
+  const at = await p.evaluate(() => HXA.Plates.state.pickAt),
+    hint = await p.locator('#hintLine').textContent();
+  log(
+    'picker dial: tap a neighbour',
+    'it moves to the middle, its hint shows',
+    `${at}: "${hint}"`,
+    at === 'zoom' && hint.length > 5 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'cancel');
+  const none = await grab(p);
+  const seen = [];
+  for (const id of ids) {
+    await tapText(p, '+ effect');
+    await p.evaluate(i => HXA.App.pickerAt(i), id);
+    await settle(p);
+    await tapText(p, 'add');
+    await p.waitForTimeout(300);
+    const g = await grab(p),
+      d = (100 * changedPx(none, g)) / g.length;
+    seen.push(`${id} ${d.toFixed(1)}%`);
+    await tapText(p, 'remove');
+    await tapText(p, 'sure? tap');
+  }
+  log(
+    'add each effect',
+    'every effect changes the picture (defaults, % of pixels), and remove takes it off',
+    seen.join(', '),
+    seen.every(x => parseFloat(x.split(' ')[1]) > 1) ? 'PASS' : 'FAIL'
+  );
+  await effectOptions(p, shot, await picture(p));
+}
+
+async function effectOptions(p, shot, none) {
+  await tapText(p, '+ effect');
+  await p.evaluate(() => HXA.App.pickerAt('glow'));
+  await tapText(p, 'add');
+  const a = await picture(p);
+  await dialTo(p, 'range');
+  const t = await p.locator('#beam .track').boundingBox();
+  await p.mouse.click(t.x + t.width * 0.98, t.y + t.height / 2);
+  await settle(p);
+  const b = await picture(p),
+    v = await p.locator('#valueLine').textContent();
+  log(
+    'an effect option (glow range) on the dial + slider',
+    'the value and the picture follow',
+    `${v}, moved ${diff(a, b).toFixed(1)}`,
+    diff(a, b) > 0.3 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'hide');
+  const h = await picture(p);
+  log(
+    'hide an effect',
+    'the picture as without it',
+    `diff to no effects ${diff(none, h).toFixed(2)}`,
+    diff(none, h) < 0.5 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'show');
+  await tapText(p, '+ effect');
+  await p.evaluate(() => HXA.App.pickerAt('zoom'));
+  await tapText(p, 'add');
+  await shot('06b_zoom');
+  const z0 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[1].centre })),
+    ring = await p.locator('#over circle').count();
+  await drag(p, '#touch', 40, -40);
+  const z1 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[1].centre }));
+  log(
+    'zoom blur: drag on the photo',
+    'moves the centre (a ring shows it)',
+    `ring ${ring}, ${z0.x.toFixed(2)},${z0.y.toFixed(2)} -> ${z1.x.toFixed(2)},${z1.y.toFixed(2)}`,
+    ring >= 1 && z1.x > z0.x && z1.y < z0.y ? 'PASS' : 'FAIL'
+  );
+  await hold(p, p.locator('#beam button', { hasText: 'zoom blur' }).first());
+  await tapText(p, 'down');
+  const order = await p.evaluate(() => HXA.Plates.state.effects.map(e => e.id).join(','));
+  log('hold an effect, down', 'it runs earlier', order, order === 'zoom,glow' ? 'PASS' : 'FAIL');
+  const m0 = await picture(p);
+  await tapText(p, 'mask');
+  const m1 = await picture(p),
+    mo = await p.evaluate(() => [HXA.Plates.state.mode, HXA.Plates.state.maskOf]);
+  log(
+    'mask on an effect',
+    'the effect shows only inside the oval',
+    `${mo.join('/')}, moved ${diff(m0, m1).toFixed(1)}`,
+    mo.join() === 'mask,effect' && diff(m0, m1) > 0.3 ? 'PASS' : 'FAIL'
+  );
+  await shot('06c_effect_mask');
+  await tapText(p, '‹ zoom blur');
+  const inSave = await p.evaluate(async () => {
+    const C = HXA.Compositor,
+      read = async () => {
+        const t = await C.stackFull(270, 480),
+          px = C.readOut(t, [0, 0, 1, 1], 270, 480);
+        C.free(t);
+        let s = 0;
+        for (let i = 0; i < px.length; i += 4) s += px[i];
+        return s / (px.length / 4);
+      };
+    const on = await read();
+    HXA.Plates.state.effects.forEach(e => (e.hidden = true));
+    const off = await read();
+    HXA.Plates.state.effects.forEach(e => (e.hidden = false));
+    return [on, off];
+  });
+  log(
+    'effects in the saved file',
+    'the full-size render carries the effects',
+    `mean red ${inSave.map(x => x.toFixed(1)).join(' with / without ')}`,
+    Math.abs(inSave[0] - inSave[1]) > 0.5 ? 'PASS' : 'FAIL'
+  );
+  const ms = await p.evaluate(() => HXA.Compositor.measure());
+  log(
+    'draw time with glow + zoom blur',
+    'his phone: 28 fps or more, read in the guide',
+    `test machine (software graphics) ${ms.toFixed(0)} ms`,
+    'NEEDS HIS HANDS'
+  );
+}
+
+// every word in the beam reads whole (nothing cut), and the hint stays inside the beam, in every section
+async function readable(p, shot) {
+  const res = [];
+  const look = async name =>
+    res.push(
+      name +
+        ' ' +
+        (await p.evaluate(() => {
+          const cut = [...document.querySelectorAll('#beam .word')].filter(
+            w => !w.closest('.dial') && w.offsetParent && w.scrollWidth > w.clientWidth + 1
+          );
+          const h = document.getElementById('hintLine');
+          let out = 0;
+          if (h) {
+            const r = h.getBoundingClientRect(),
+              k = HXA.Light.L.s,
+              y = r.bottom / k;
+            if (h.scrollHeight > h.clientHeight + 1) out++;
+            if (r.left / k < HXA.Light.edgeX(-1, y) - 2 || r.right / k > HXA.Light.edgeX(1, y) + 2) out++;
+          }
+          return cut.map(w => w.textContent).join('|') + '#' + out;
+        }))
+    );
+  await p.locator('#sec-layers').click();
+  await settle(p);
+  await look('layers');
+  await p.locator('#sec-effects').click();
+  await settle(p);
+  await look('effects');
+  await tapText(p, '+ effect');
+  await look('picker');
+  await tapText(p, 'cancel');
+  await tapText(p, 'mask');
+  await look('mask');
+  await tapText(p, '‹ ');
+  await p.locator('#save').click();
+  await settle(p);
+  await look('save');
+  await p.locator('#sec-layers').click();
+  await settle(p);
+  log(
+    'every word whole, every hint inside the beam',
+    'no word cut off, no hint past the beam edges',
+    res.join(', '),
+    res.every(r => r.endsWith(' #0')) ? 'PASS' : 'FAIL'
   );
 }
 
@@ -429,10 +624,25 @@ async function chrome(p, shot) {
     const r = document.getElementById('plate').getBoundingClientRect();
     return [r.x, r.y, r.width, r.height];
   });
-  await p.locator('#platesBtn').click();
-  await settle(p);
+  const secs = [];
+  for (const id of ['adjust', 'looks', 'effects', 'layers']) {
+    await p.locator('#sec-' + id).click();
+    await settle(p);
+    const st = await p.evaluate(() => [HXA.Plates.state.mode, document.querySelector('#sections .lit')?.textContent]);
+    secs.push(`${id}: ${st.join('/')}`);
+  }
+  log(
+    'the four sections around the X',
+    'each opens its section, its word lit',
+    secs.join(', '),
+    secs.every(x => {
+      const [id, rest] = x.split(': ');
+      return rest === id + '/' + id;
+    })
+      ? 'PASS'
+      : 'FAIL'
+  );
   const re = await p.evaluate(() => HXA.Plates.state.mode);
-  log('plates glyph tap', 'opens the plates', `mode ${re}`, re === 'plates' ? 'PASS' : 'FAIL');
   const overlap = await p.evaluate(() => {
     const ph = document.getElementById('plate').getBoundingClientRect();
     return [...document.querySelectorAll('#beam button, #beam .track')].filter(e => {
@@ -440,7 +650,12 @@ async function chrome(p, shot) {
       return r.bottom > ph.top && r.top < ph.bottom && r.right > ph.left && r.left < ph.right;
     }).length;
   });
-  log('nothing covers the photo', 'no control box on the photo, in plates mode', `${overlap} overlapping`, overlap === 0 ? 'PASS' : 'FAIL');
+  log(
+    'nothing covers the photo',
+    'no control box on the photo, in the layers section',
+    `${overlap} overlapping`,
+    overlap === 0 ? 'PASS' : 'FAIL'
+  );
   log(
     'photo never dimmed',
     'photo pixels identical with tools open and closed',
@@ -454,11 +669,11 @@ async function save(p, shot) {
   await settle(p);
   const g = await p.locator('#over rect').count(),
     v = await p.locator('#valueLine').textContent();
-  log('save', 'opens export in the beam, post guide on the photo', `${g} guide, readout "${v}"`, g === 1 && /×/.test(v) ? 'PASS' : 'FAIL');
-  await shot('07_export_post');
-  await tapText(p, 'story');
+  log('save', 'opens save in the beam, post guide on the photo', `${g} guide, readout "${v}"`, g === 1 && /×/.test(v) ? 'PASS' : 'FAIL');
+  await shot('07_save_post');
+  await dialTo(p, '9:16 story');
   const vs = await p.locator('#valueLine').textContent();
-  await tapText(p, 'original');
+  await dialTo(p, 'original');
   const vo = await p.locator('#valueLine').textContent(),
     go = await p.locator('#over rect').count();
   const ratio = s => {
@@ -472,7 +687,7 @@ async function save(p, shot) {
     `story "${vs}", original "${vo}", guide ${go}`,
     Math.abs(ratio(vs) - 9 / 16) < 0.01 && Math.abs(ratio(vo) - photo) < 0.01 && go === 0 ? 'PASS' : 'FAIL'
   );
-  await tapText(p, 'post');
+  await dialTo(p, '4:5 post');
   const c0 = await p.evaluate(() => HXA.Export.cropRect());
   await drag(p, '#touch', 0, 60);
   const c1 = await p.evaluate(() => HXA.Export.cropRect());
@@ -535,26 +750,50 @@ function jpegSize(buf) {
 
 async function guide(p, shot) {
   await hold(p, p.locator('#x'));
-  const open = await p.locator('#guide').isVisible();
+  const open = await p.locator('#guide').isVisible(),
+    pages = await p.locator('#guide nav button').count();
+  log('hold X', 'opens the guide at its page list', `guide ${open}, ${pages} pages`, open && pages >= 15 ? 'PASS' : 'FAIL');
+  await shot('09_guide_list');
+  await p.locator('#guide nav button', { hasText: 'zoom blur' }).click();
+  await settle(p);
+  const h = await p.locator('#guide h2').allTextContents(),
+    title = await p.locator('#guide h1').textContent();
+  log(
+    'a guide page',
+    'what it is, how to use it, why it is here',
+    `${title}: ${h.join(' / ')}`,
+    h.length === 3 && title === 'zoom blur' ? 'PASS' : 'FAIL'
+  );
+  await shot('10_guide_page');
+  await p.locator('#guide button[data-act=next]').click();
+  await settle(p);
+  const nx = await p.locator('#guide h1').textContent();
+  log('next page', 'the next part', nx, nx === 'motion blur' ? 'PASS' : 'FAIL');
+  await p.locator('#guide button[data-act=list]').click();
+  await p.locator('#guide nav button', { hasText: 'your notes' }).click();
   await p.locator('#notes').fill('test note');
-  await shot('09_guide');
   const kept = await p.evaluate(() => localStorage.getItem('hxa.notes'));
   await p.locator('#copyNotes').click();
   await settle(p);
   const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => 'refused'));
-  log('hold X', 'opens the guide', `guide ${open}`, open ? 'PASS' : 'FAIL');
   log('notes', 'kept on the phone', `stored "${kept}"`, kept === 'test note' ? 'PASS' : 'FAIL');
   log('copy notes', 'notes on the clipboard', `clipboard "${clip}"`, clip === 'test note' ? 'PASS' : 'FAIL');
-  await p.locator('#closeGuide').click();
+  await p.locator('#guide button[data-act=list]').click();
+  await p.locator('#guide button[data-act=close]').click();
   await settle(p);
   log('close guide', 'back to the bench', '', (await p.locator('#guide').isVisible()) ? 'FAIL' : 'PASS');
+  await p.locator('#guideBtn').click();
+  await settle(p);
+  const viaTop = await p.locator('#guide').isVisible();
+  await p.locator('#guide button[data-act=close]').click();
+  log('guide (top of the screen)', 'opens the guide too', `guide ${viaTop}`, viaTop ? 'PASS' : 'FAIL');
 }
 
 async function backAndOver(p, shot) {
   await p.locator('#back').click();
   await settle(p);
   const m = await p.evaluate(() => HXA.Plates.state.mode);
-  log('back (export open)', 'closes the beam', `mode ${m}`, m === 'closed' ? 'PASS' : 'FAIL');
+  log('back (save open)', 'closes the beam', `mode ${m}`, m === 'closed' ? 'PASS' : 'FAIL');
   await p.locator('#back').click();
   await settle(p);
   const armed = await p.locator('#back').textContent();
@@ -608,7 +847,7 @@ async function bigSave(b) {
   await p.waitForTimeout(2500);
   await p.locator('#save').click();
   await settle(p);
-  await tapText(p, 'original');
+  await dialTo(p, 'original');
   const t0 = Date.now();
   await tapText(p, 'camera roll');
   await p.waitForFunction(() => HXA.Export.isReady(), null, { timeout: 180000 });

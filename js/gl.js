@@ -209,5 +209,5 @@ void main() {
     throw new Error('graphics memory');
   }
 
-  HXA.GL = { create, texture, target, free, healthy };
+  HXA.GL = { create, texture, target, free, healthy, program };
 })();

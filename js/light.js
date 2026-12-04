@@ -3,7 +3,7 @@
  *   1. the layout: the stage scaled to the phone, the X, the plate and the rows, all measured from the X
  *   2. the colour: the photo's light into the lamps (CSS variables)
  *   3. the light layer: the beam (two lines, shine outside only), the plate's backlight and seam, the spark
- *   4. the X (the squint-frame emitter) and the plates glyph
+ *   4. the X (the squint-frame emitter)
  */
 window.HXA = window.HXA || {};
 
@@ -195,7 +195,7 @@ window.HXA = window.HXA || {};
     el('ellipse', { cx: L.xC, cy: L.xY + 20.6, rx: 15, ry: 2.6, fill: '#000', 'fill-opacity': 0.6 }, svg);
   }
 
-  // ── 4. the X and the plates glyph ───────────────────────────────
+  // ── 4. the X ───────────────────────────────
 
   // four tapered funnels of light from one white root, strings bending between the arms
   function xGlyph(B) {
@@ -231,20 +231,5 @@ window.HXA = window.HXA || {};
     );
   }
 
-  // glass slivers, one per plate; the top one lit when the plates are open
-  function platesGlyph(B, n, lit) {
-    let s = '<svg width="44" height="44" viewBox="0 0 44 44">';
-    for (let i = 0; i < Math.max(1, Math.min(n, 3)); i++) {
-      const y = 14 + i * 6,
-        top = i === 0;
-      s +=
-        `<path d="M12 ${y}L32 ${y}L29.5 ${y + 4}L14.5 ${y + 4}Z" fill="${B}" fill-opacity="${top && lit ? 0.22 : 0.05}" ` +
-        `stroke="${B}" stroke-opacity="${top && lit ? 1 : 0.5}" stroke-width="0.9"/>`;
-      if (top && lit)
-        s += `<path d="M12.5 ${y}L31.5 ${y}" stroke="#fff" stroke-width="1" stroke-linecap="round" style="filter: drop-shadow(0 0 3px ${B})"/>`;
-    }
-    return s + '</svg>';
-  }
-
-  HXA.Light = { L, layout, plateRect, edgeX, applyColour, drawLight, xGlyph, platesGlyph };
+  HXA.Light = { L, layout, plateRect, edgeX, applyColour, drawLight, xGlyph };
 })();

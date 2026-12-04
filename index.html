@@ -1,55 +1,61 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="HXA">
-<meta name="theme-color" content="#04060a">
-<title>HoloXentiA</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="css/hxa.css">
-</head>
-<body>
-<!--
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="HXA" />
+    <meta name="theme-color" content="#04060a" />
+    <title>HoloXentiA</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="stylesheet" href="css/hxa.css" />
+  </head>
+  <body>
+    <!--
   HoloXentiA (HXA) · Nate's photo editor, a hologram bench.
   Designed and directed by Nate. Built by Claude. Nate wrote no code.
 -->
-<div id="probe" aria-hidden="true"></div>
-<main id="stage">
-  <svg id="light" aria-hidden="true"></svg>
-  <div id="empty" class="empty">
-    <p class="lit">tap the X</p>
-    <p class="off">to load a photo</p>
-    <p class="off small">hold the X for the guide</p>
-  </div>
-  <canvas id="plate" aria-label="The photo"></canvas>
-  <svg id="over" aria-hidden="true"></svg>
-  <div id="touch" aria-label="The photo: drag to move what is selected"></div>
-  <button id="back" class="word off top">back</button>
-  <button id="save" class="word off top">save</button>
-  <div id="beam"></div>
-  <button id="platesBtn" class="glyph" aria-label="Plates. Tap to open"></button>
-  <button id="x" class="glyph" aria-label="The X: tap for the tools, hold for the guide"></button>
-  <div id="busy" class="busy off" aria-live="polite"></div>
-</main>
-<section id="guide" hidden></section>
-<div id="turn" class="turn" hidden><p class="lit">turn the phone upright</p><p class="off">the bench is built for portrait</p></div>
-<input id="pick" type="file" accept="image/*" hidden>
-<input id="add" type="file" accept="image/*" multiple hidden>
-<script src="js/db.js"></script>
-<script src="js/vendor/jpeg-encoder.js"></script>
-<script src="js/gl.js"></script>
-<script src="js/plates.js"></script>
-<script src="js/compositor.js"></script>
-<script src="js/export.js"></script>
-<script src="js/light.js"></script>
-<script src="js/beam.js"></script>
-<script src="js/touch.js"></script>
-<script src="js/guide.js"></script>
-<script src="js/app.js"></script>
-</body>
+    <div id="probe" aria-hidden="true"></div>
+    <main id="stage">
+      <svg id="light" aria-hidden="true"></svg>
+      <div id="empty" class="empty">
+        <p class="lit">tap the X</p>
+        <p class="off">to load a photo</p>
+        <p class="off small">pick one photo, or the photo and its layers together</p>
+      </div>
+      <canvas id="plate" aria-label="The photo"></canvas>
+      <svg id="over" aria-hidden="true"></svg>
+      <div id="touch" aria-label="The photo: drag to move what is selected"></div>
+      <button id="back" class="word off top">back</button>
+      <button id="guideBtn" class="word lit top" aria-label="The guide: what every part is and how to use it">guide</button>
+      <button id="save" class="word off top">save</button>
+      <div id="beam"></div>
+      <div id="sections"></div>
+      <button id="x" class="glyph" aria-label="The X: tap for the tools, hold for the guide"></button>
+      <div id="busy" class="busy off" aria-live="polite"></div>
+    </main>
+    <section id="guide" hidden></section>
+    <div id="turn" class="turn" hidden>
+      <p class="lit">turn the phone upright</p>
+      <p class="off">the bench is built for portrait</p>
+    </div>
+    <input id="pick" type="file" accept="image/*" multiple hidden />
+    <input id="add" type="file" accept="image/*" multiple hidden />
+    <script src="js/db.js"></script>
+    <script src="js/terms.js"></script>
+    <script src="js/vendor/jpeg-encoder.js"></script>
+    <script src="js/gl.js"></script>
+    <script src="js/fx.js"></script>
+    <script src="js/plates.js"></script>
+    <script src="js/compositor.js"></script>
+    <script src="js/export.js"></script>
+    <script src="js/light.js"></script>
+    <script src="js/beam.js"></script>
+    <script src="js/touch.js"></script>
+    <script src="js/guide.js"></script>
+    <script src="js/app.js"></script>
+  </body>
 </html>

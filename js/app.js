@@ -1,9 +1,10 @@
 /* HXA · app
  * Contents:
- *   1. start: the graphics chip, the layout, the buttons
+ *   1. start: the graphics chip, the layout, the buttons (the X, the four sections, guide, back, save)
  *   2. redraw: what changes when something changes (picture, light, rows, overlay)
- *   3. plates: load, add, select, blend, opacity, up / down / hide / remove
- *   4. the shutter
+ *   3. layers: load, add, select, blend, opacity, up / down / hide / remove
+ *   3b. effects: add from the picker, select, options, up / down / hide / remove
+ *   4. the mask, on a layer or on an effect
  *   5. save: the ratio, the destination, make and share
  *   6. back and start over
  */
@@ -16,7 +17,10 @@ window.HXA = window.HXA || {};
     Li = HXA.Light,
     $ = id => document.getElementById(id);
   let backArmed = 0,
-    busy = false;
+    busy = false,
+    lastSection = 'layers';
+  // which section's word is lit for each mode
+  const SECTION = { layers: 'layers', effects: 'effects', picker: 'effects', save: null, adjust: 'adjust', looks: 'looks' };
 
   // ── 1. start ────────────────────────────────────────────────────
 
@@ -26,13 +30,10 @@ window.HXA = window.HXA || {};
       return;
     }
     HXA.Beam.onPress($('x'), tapX, () => HXA.Guide.open());
-    HXA.Beam.onPress(
-      $('platesBtn'),
-      () => setMode('plates'),
-      () => setMode('plates')
-    );
+    sectionButtons();
+    $('guideBtn').addEventListener('click', () => HXA.Guide.open());
     $('save').addEventListener('click', () => {
-      if (P.state.plates.length) setMode('export');
+      if (P.state.plates.length) setMode('save');
     });
     $('back').addEventListener('click', back);
     $('pick').addEventListener('change', e => loadFiles(e.target.files, true));
@@ -50,7 +51,29 @@ window.HXA = window.HXA || {};
       $('pick').click();
       return;
     }
-    setMode(P.state.mode === 'closed' ? 'plates' : 'closed');
+    setMode(P.state.mode === 'closed' ? lastSection : 'closed');
+  }
+
+  // the four sections around the X, always there: the one open is lit
+  function sectionButtons() {
+    const box = $('sections');
+    DB.sections.forEach(([id]) => {
+      const b = document.createElement('button');
+      b.className = 'word off';
+      b.id = 'sec-' + id;
+      b.textContent = HXA.Terms.name(id);
+      b.setAttribute('aria-label', HXA.Terms.name(id) + ': ' + HXA.Terms.hint(id));
+      b.addEventListener('click', () => {
+        if (!P.state.plates.length) return tapX();
+        setMode(P.state.mode === id ? 'closed' : id);
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function sectionOf(mode) {
+    if (mode === 'mask') return P.state.maskOf === 'layer' ? 'layers' : 'effects';
+    return SECTION[mode] || null;
   }
 
   // ── 2. redraw ───────────────────────────────────────────────────
@@ -82,7 +105,7 @@ window.HXA = window.HXA || {};
     c.height = Math.max(1, Math.round(p.h * Li.L.s * dpr));
   }
 
-  // the X, the plates glyph, back / save and the empty bench: lit when in use, off when not
+  // the X, the sections, guide / back / save and the empty bench: lit when in use, off when not
   function chrome() {
     const st = P.state,
       L = Li.L,
@@ -93,12 +116,16 @@ window.HXA = window.HXA || {};
     x.style.top = L.xY - 22 + 'px';
     x.innerHTML = Li.xGlyph(B);
     x.classList.toggle('idle', st.mode === 'closed');
-    const pb = $('platesBtn');
-    pb.hidden = !has;
-    pb.style.left = L.xC - 71 + 'px';
-    pb.style.top = L.xY - 22 + 'px';
-    pb.innerHTML = Li.platesGlyph(B, st.plates.length, st.mode === 'plates' || st.mode === 'shutter');
-    pb.setAttribute('aria-label', 'Plates: ' + st.plates.length + '. Tap to open');
+    const sec = sectionOf(st.mode);
+    DB.sections.forEach(([id, sx]) => {
+      const b = $('sec-' + id);
+      b.hidden = !has;
+      b.className = 'word section ' + (sec === id ? 'lit' : 'off');
+      b.style.left = sx - 40 + 'px';
+      b.style.top = L.xY - 22 + 'px';
+    });
+    $('guideBtn').style.top = L.topY + 'px';
+    $('guideBtn').className = 'word top ' + (has ? 'off' : 'lit');
     $('back').style.top = L.topY + 'px';
     $('back').style.left = '12px';
     $('save').style.top = L.topY + 'px';
@@ -106,7 +133,7 @@ window.HXA = window.HXA || {};
     $('back').hidden = $('save').hidden = !has;
     $('back').className = 'word top ' + (backArmed ? 'lit' : 'off');
     $('back').textContent = backArmed ? 'start over?' : 'back';
-    $('save').className = 'word top ' + (st.mode === 'export' ? 'lit' : 'off');
+    $('save').className = 'word top ' + (st.mode === 'save' ? 'lit' : 'off');
     $('empty').hidden = has;
     $('empty').style.top = L.plateBottom - 120 + 'px';
     $('plate').style.visibility = has ? 'visible' : 'hidden';
@@ -117,12 +144,11 @@ window.HXA = window.HXA || {};
     const st = P.state,
       was = st.mode;
     if (!st.plates.length) return;
-    if (m === 'shutter' && !st.plates[st.sel].shutter) st.plates[st.sel].shutter = P.newShutter();
-    if (m === 'shutter' && st.plates[st.sel].shutter) st.plates[st.sel].shutter.on = true;
-    if (m !== 'export') HXA.Export.clear();
+    if (m !== 'save') HXA.Export.clear();
+    if (SECTION[m]) lastSection = SECTION[m] === 'effects' ? 'effects' : SECTION[m];
     st.mode = m;
     backArmed = 0;
-    changed(m === 'shutter' && was !== 'shutter' ? 'picture' : 'rows');
+    changed(m === 'mask' || was === 'mask' || m === 'effects' || was === 'effects' ? 'picture' : 'rows');
     if (was === 'closed' && m !== 'closed') bloom();
   }
 
@@ -143,8 +169,9 @@ window.HXA = window.HXA || {};
     b.className = 'busy ' + (text ? 'lit' : 'off');
   }
 
-  // ── 3. plates ───────────────────────────────────────────────────
+  // ── 3. layers ───────────────────────────────────────────────────
 
+  // the first picture picked is the photo; any more picked with it go on top as layers (screen)
   async function loadFiles(list, asBase) {
     const files = [...(list || [])];
     if (!files.length) return;
@@ -152,7 +179,7 @@ window.HXA = window.HXA || {};
     try {
       for (const f of files) {
         if (P.state.plates.length >= DB.limits.plates) {
-          note('four plates for now');
+          note('four layers for now');
           break;
         }
         P.addPlate(await P.load(f));
@@ -161,7 +188,7 @@ window.HXA = window.HXA || {};
     } catch {
       note('could not open that picture');
     }
-    if (asBase || P.state.mode === 'closed') P.state.mode = 'plates';
+    if (asBase || P.state.mode === 'closed') P.state.mode = 'layers';
     changed('layout');
     if (asBase) bloom();
   }
@@ -171,12 +198,12 @@ window.HXA = window.HXA || {};
     $('add').click();
   }
 
-  // a plate without a shutter has nothing to show in the shutter rows, so selecting it returns to the plates
+  // a layer without a mask has nothing to show in the mask rows, so selecting it returns to the layers
   function select(i) {
     const st = P.state;
     st.sel = i;
-    if (st.mode === 'shutter' && !st.plates[i].shutter) st.mode = 'plates';
-    changed(st.mode === 'shutter' ? 'picture' : 'rows');
+    if (st.mode === 'mask' && st.maskOf === 'layer' && !st.plates[i].mask) st.mode = 'layers';
+    changed(st.mode === 'mask' ? 'picture' : 'rows');
   }
 
   function setBlend(b) {
@@ -187,7 +214,7 @@ window.HXA = window.HXA || {};
   function setOpacity(v) {
     P.state.plates[P.state.sel].opacity = v;
     const line = $('valueLine');
-    if (line) line.textContent = String(Math.round(v * 100));
+    if (line) line.textContent = 'opacity ' + Math.round(v * 100) + ' %';
     HXA.Compositor.request();
   }
 
@@ -208,13 +235,98 @@ window.HXA = window.HXA || {};
 
   function rename(i) {
     const p = P.state.plates[i],
-      n = window.prompt('Name this plate', p.name);
+      n = window.prompt('Name this layer', p.name);
     if (n && n.trim()) p.name = n.trim().slice(0, 12).toLowerCase();
     HXA.Beam.clearActions();
     changed('rows');
   }
 
-  // ── 4. the shutter ──────────────────────────────────────────────
+  // ── 3b. effects ─────────────────────────────────────────────────
+
+  function pickerAt(id) {
+    P.state.pickAt = id;
+    changed('rows');
+  }
+
+  function addEffect(id) {
+    const st = P.state;
+    if (st.effects.length >= DB.limits.effects) return;
+    const e = HXA.FX.make(id);
+    // glow starts on your photo's own light, so it shines the moment it lands; then pick any colour
+    if (id === 'glow' && st.colour) e.v.colour = hueOf(st.colour.beam);
+    st.effects.push(e);
+    st.fxSel = st.effects.length - 1;
+    setMode('effects');
+  }
+
+  function hueOf([r, g, b]) {
+    const mx = Math.max(r, g, b),
+      d = mx - Math.min(r, g, b);
+    if (!d) return 0;
+    const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return Math.round(h * 60);
+  }
+
+  function selectEffect(i) {
+    const st = P.state;
+    st.fxSel = i;
+    if (st.mode === 'mask' && st.maskOf === 'effect' && !st.effects[i].mask) st.mode = 'effects';
+    changed('picture');
+  }
+
+  function setEffectParam(k) {
+    P.state.effects[P.state.fxSel].param = k;
+    changed('rows');
+  }
+
+  // the slider moves one option; the value line follows without rebuilding the beam
+  function setEffectValue(k, v) {
+    const e = P.state.effects[P.state.fxSel],
+      unit = DB.effects[e.id].p.find(q => q[0] === k)[4];
+    e.v[k] = unit === 'x' && k === 'echoes' ? Math.round(v) : v;
+    const line = $('valueLine');
+    if (line) line.textContent = HXA.Beam.shown(e.v[k], unit);
+    HXA.Compositor.request();
+  }
+
+  // up runs it later (higher in the list), down earlier
+  function effectAction(i, a) {
+    const st = P.state,
+      list = st.effects;
+    if (a === 'up' || a === 'down') {
+      const j = i + (a === 'up' ? 1 : -1);
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      st.fxSel = j;
+    } else if (a === 'hide' || a === 'show') list[i].hidden = a === 'hide';
+    else if (a === 'remove') {
+      list.splice(i, 1);
+      st.fxSel = Math.max(0, Math.min(st.fxSel, list.length - 1));
+    }
+    HXA.Beam.clearActions();
+    changed('picture');
+  }
+
+  // ── 4. the mask ─────────────────────────────────────────────────
+
+  // the layer or effect whose mask is open
+  function maskOwner() {
+    const st = P.state;
+    return st.maskOf === 'layer' ? st.plates[st.sel] : st.effects[st.fxSel];
+  }
+
+  function openMask(kind) {
+    const st = P.state;
+    st.maskOf = kind;
+    const o = maskOwner();
+    if (!o.mask) o.mask = P.newMask();
+    o.mask.on = true;
+    setMode('mask');
+  }
+
+  function closeMask() {
+    setMode(P.state.maskOf === 'layer' ? 'layers' : 'effects');
+  }
 
   function setShutterParam(n) {
     P.state.shutterParam = n;
@@ -222,24 +334,23 @@ window.HXA = window.HXA || {};
   }
 
   function setShutter(k, v) {
-    const s = P.state.plates[P.state.sel].shutter;
+    const s = maskOwner().mask;
     s[k] = v;
     const line = $('valueLine');
     if (line) line.textContent = k === 'size' ? Math.round(v * 100) + ' %' : v + ' px';
-    HXA.Touch.drawOver('shutter');
+    HXA.Touch.drawOver('mask');
     HXA.Compositor.request();
   }
 
   function toggleInvert() {
-    const s = P.state.plates[P.state.sel].shutter;
+    const s = maskOwner().mask;
     s.invert = !s.invert;
     changed('picture');
   }
 
   function removeShutter() {
-    P.state.plates[P.state.sel].shutter = null;
-    P.state.mode = 'plates';
-    changed('picture');
+    maskOwner().mask = null;
+    closeMask();
   }
 
   // ── 5. save ─────────────────────────────────────────────────────
@@ -260,7 +371,7 @@ window.HXA = window.HXA || {};
     if (st.dest === dest && E.isReady()) {
       const r = await E.share();
       HXA.Beam.build(
-        'export',
+        'save',
         r === 'shared' ? 'saved' : r === 'downloaded' ? 'downloaded' : r === 'cancelled' ? 'not saved' : 'share refused'
       );
       Li.drawLight(true);
@@ -271,14 +382,14 @@ window.HXA = window.HXA || {};
     busy = true;
     try {
       const made = await E.make(step => {
-        HXA.Beam.build('export', step);
+        HXA.Beam.build('save', step);
         Li.drawLight(true);
       });
       // he may have left the save or changed the frame while it was being made: then the file is not his frame
-      if (st.mode !== 'export' || made.ratio !== st.ratio || made.cropAt !== JSON.stringify(st.crop)) E.clear();
-      else HXA.Beam.build('export', made.note ? 'ready · ' + made.note : null);
+      if (st.mode !== 'save' || made.ratio !== st.ratio || made.cropAt !== JSON.stringify(st.crop)) E.clear();
+      else HXA.Beam.build('save', made.note ? 'ready · ' + made.note : null);
     } catch (e) {
-      HXA.Beam.build('export', 'could not make it · ' + (e && e.message ? e.message.slice(0, 24) : 'memory'));
+      HXA.Beam.build('save', 'could not make it · ' + (e && e.message ? e.message.slice(0, 24) : 'memory'));
     }
     busy = false;
     Li.drawLight(true);
@@ -289,10 +400,8 @@ window.HXA = window.HXA || {};
 
   function back() {
     const st = P.state;
-    if (st.mode === 'shutter') {
-      setMode('plates');
-      return;
-    }
+    if (st.mode === 'mask') return closeMask();
+    if (st.mode === 'picker') return setMode('effects');
     if (st.mode !== 'closed') {
       setMode('closed');
       return;
@@ -313,7 +422,8 @@ window.HXA = window.HXA || {};
 
   function startOver() {
     while (P.state.plates.length) P.removePlate(P.state.plates.length - 1);
-    Object.assign(P.state, { sel: 0, mode: 'closed', colour: null, crop: { x: 0.5, y: 0.5 } });
+    Object.assign(P.state, { sel: 0, effects: [], fxSel: 0, mode: 'closed', colour: null, crop: { x: 0.5, y: 0.5 } });
+    lastSection = 'layers';
     backArmed = 0;
     HXA.Export.clear();
     const c = $('plate'),
@@ -334,6 +444,16 @@ window.HXA = window.HXA || {};
     setOpacity,
     plateAction,
     addPlates,
+    startOver,
+    pickerAt,
+    addEffect,
+    selectEffect,
+    setEffectParam,
+    setEffectValue,
+    effectAction,
+    maskOwner,
+    openMask,
+    closeMask,
     setShutterParam,
     setShutter,
     toggleInvert,

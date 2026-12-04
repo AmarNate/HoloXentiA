@@ -1,63 +1,183 @@
-/* HXA · guide
+/* HXA · guide (the manual)
  * Contents:
- *   1. the guide: what each part is, how it works and the idea behind it, in plain words
- *   2. the notes spot: his feedback, kept on this phone, copied out in one tap
+ *   1. the pages: what each part is, how to use it, and why it is there, in plain words
+ *   2. the manual: the list of pages, one page at a time, next and back
+ *   3. the notes spot: his feedback, kept on this phone, copied out in one tap
  */
 window.HXA = window.HXA || {};
 
 (function () {
   'use strict';
   const KEY = 'hxa.notes';
+  let at = -1;
 
-  // ── 1. the guide ────────────────────────────────────────────────
+  // ── 1. the pages ────────────────────────────────────────────────
+  // [title, what it is, how to use it, why it is there]
 
-  const TEXT = `
-<h1 class="lit">HoloXentiA</h1>
-<p class="off">HXA ${'{v}'} · a hologram bench for your photos. Designed and directed by Nate. Built by Claude.</p>
-<p class="off">one draw of your stack: {ms} ms · room for {fps} frames a second</p>
+  const PAGES = [
+    [
+      'the bench',
+      'HXA is a hologram bench. The X at the bottom is an emitter: it throws a beam up, and the beam lifts your photo as a plate of light.',
+      'Tap the X to open or close the tools. The four words around it are the sections: adjust, layers, effects, looks. Tap one to open it. The open one is lit. back closes what is open, save makes the file, guide opens this manual.',
+      'Every tool lives in the beam, under the photo, so nothing ever covers or dims the picture you are working on. The letters are lights: lit when in use, switched off when not. Their colour comes from your photo.'
+    ],
+    [
+      'how the beam reads',
+      'Every open section reads the same way, top to bottom.',
+      'The row right under the photo is a dial: the option in use is lit in the middle. Swipe it, or tap a name you can see. Under it is the slider for that option, then its value, then a short hint saying what it does. Down the left edge: your list (layers or effects). Down the right edge: what you can do with the one selected.',
+      'One pattern everywhere, so you learn it once.'
+    ],
+    [
+      'layers',
+      'A layer is a picture stacked on your photo: particles, tendrils, a texture, a second shot. Your first photo is the bottom layer, the frame everything sits on.',
+      'Tap + layer and pick one or more pictures (you can also pick the photo and its layers together at the start). Layers are listed down the left, top layer first; tap one to select it. With a layer selected, drag on the photo to move it and pinch to size it. hide and remove are on the right (remove asks once more). Hold a layer for up, down and rename.',
+      'Your phone apps make you flatten and re-import. Here the stack stays live, and every layer keeps its own blend, opacity and mask.'
+    ],
+    [
+      'blend',
+      'How a layer mixes into what is under it. New layers start on screen.',
+      'Turn the dial under the photo. The slider is opacity. The hint names what the blend does. normal covers. darken, multiply and colour burn keep the dark. lighten, screen, colour dodge and add keep the light; screen makes black disappear, so particles and glow on black drop straight in. overlay, soft light and hard light push contrast. difference and exclusion invert. hue, saturation, colour and luminosity take one part of the layer’s colour.',
+      'All seventeen, because the right one depends on the picture.'
+    ],
+    [
+      'mask',
+      'An oval on the photo. The layer or effect it sits on shows only inside it, fading out across the feather.',
+      'Tap mask on a layer or an effect. The oval shows as thin dashed lines; drag on the photo to move it. size and feather are on the dial. invert flips it, so it shows everywhere except inside the oval: that is how you keep an effect off a face. ‹ goes back; remove mask asks once more.',
+      'So an effect can live where you want it and nowhere else.'
+    ],
+    [
+      'effects',
+      'What the light does to the whole stack: glow, rgb split, zoom blur, motion blur, fade, vibrance, sharpen.',
+      'Tap + effect. A dial of every effect opens; swipe to read each hint, then tap add. Your effects are listed down the left in the order the light passes through: the bottom one runs first, the top one last. Hold one for up and down. Each effect has its own options on the dial, and its own mask.',
+      'Effects run on the finished layers, so a glow lights the particles and the figure together, the way real light would.'
+    ],
+    [
+      'glow',
+      'Makes the colour you pick shine.',
+      'hue picks the colour (the value names it). range widens it to nearby colours; full range makes every bright part shine. strength is how bright, radius how far it spreads.',
+      'Glow on everything flattens a picture. Glow on one colour keeps the rest dark, so the light has an edge.'
+    ],
+    [
+      'rgb split',
+      'Red slides one way, blue the other, green stays.',
+      'distance is how far, angle which way.',
+      'The colour fringe of a lens pushed too far, set exactly.'
+    ],
+    [
+      'zoom blur',
+      'Streaks rush out from a centre.',
+      'Drag the ring on the photo to move the centre. amount is how long the streaks are; clear keeps the area around the centre sharp.',
+      'Put the centre on the face and the world rushes at it.'
+    ],
+    [
+      'motion blur',
+      'A blur along one direction, with echoes trailing behind.',
+      'length is how far it runs, angle which way. echoes are the copies trailing behind; decay is how fast they fade.',
+      'Speed with a trail, the way your phone apps never quite give it.'
+    ],
+    [
+      'fade',
+      'Lifts the dark into a grey, like old film.',
+      'amount is how strong. tone is how light the grey is, warmth makes it warm or cool, desat takes some colour out. It starts at your reference: a warm grey at 22 %, 12 % less colour.',
+      'A custom grey, not the app’s idea of one.'
+    ],
+    [
+      'vibrance',
+      'Lifts dull colours, leaves vivid ones alone.',
+      'amount, more or less. Below zero it calms colours down.',
+      'Colour without burning the skin or the neon.'
+    ],
+    [
+      'sharpen',
+      'Sharper edges, without halos.',
+      'amount is how crisp; radius picks fine detail or bigger edges.',
+      'Every edge is held inside its own darkest and lightest neighbours, so it can never overshoot into a bright rim. That rim is the halo other apps leave.'
+    ],
+    [
+      'save',
+      'Makes the finished file at full size.',
+      'Tap save. Pick original, 4:5 post or 9:16 story on the dial; the frame shows dashed on your photo, and you drag it. camera roll saves full size; instagram makes 1080 wide. Tap once to make the file, then tap again for the share sheet, and choose Save Image there or Instagram.',
+      'The share sheet only opens straight from a tap, so it takes two.'
+    ],
+    [
+      'adjust and looks',
+      'Light, colour (grading, curves), detail, frame and crop; your saved looks.',
+      'They land in α0.3.',
+      'The words are already on the bench so you know where they will live.'
+    ]
+  ];
 
-<h2 class="lit">the idea</h2>
-<p>The X at the bottom is an emitter. It throws a beam up, and the beam lifts your photo as a plate of light. Every tool lives in the beam, between the X and the photo, so nothing ever covers or dims the picture you are working on.</p>
+  // ── 2. the manual ───────────────────────────────────────────────
 
-<h2 class="lit">the X</h2>
-<p>Tap it to load your first photo. After that, tap it to open or close the beam. Hold it to open this guide.</p>
+  function list() {
+    const ms = HXA.Compositor.measure();
+    return (
+      `<h1 class="lit">the guide</h1>` +
+      `<p class="off">what each part is, how to use it, and why it is there</p>` +
+      `<nav>${PAGES.map((p, i) => `<button class="word page off" data-i="${i}">${p[0]}</button>`).join('')}` +
+      `<button class="word page off" data-i="notes">your notes</button></nav>` +
+      `<p class="off small">HXA ${HXA.DB.version} · designed and directed by Nate, built by Claude` +
+      (ms ? ` · one draw ${ms.toFixed(1)} ms` : '') +
+      `</p><div class="row"><button class="word lit" data-act="close">close</button></div>`
+    );
+  }
 
-<h2 class="lit">plates</h2>
-<p>A plate is one picture in the stack. Your first photo is the base plate. Tap + plate to put another picture on top, the way you stack a figure, tendrils and particles.</p>
-<p>The plates are listed down the left edge of the beam, top plate first. Tap one to select it. With a plate selected, drag on the photo to move it and pinch to size it.</p>
-<p>Hold a plate's name for up, down, hide and remove.</p>
+  function page(i) {
+    const [title, what, how, why] = PAGES[i];
+    return (
+      `<h1 class="lit">${title}</h1>` +
+      `<h2 class="lit">what it is</h2><p>${what}</p>` +
+      `<h2 class="lit">how to use it</h2><p>${how}</p>` +
+      `<h2 class="lit">why it is here</h2><p>${why}</p>` +
+      `<div class="row"><button class="word off" data-act="list">‹ pages</button>` +
+      (i < PAGES.length - 1 ? `<button class="word lit" data-act="next">${PAGES[i + 1][0]} ›</button>` : '') +
+      `</div>`
+    );
+  }
 
-<h2 class="lit">blends</h2>
-<p>The blend row is a dial. The blend in use is lit in the middle; swipe to turn it, or tap a name you can see.</p>\n<p>normal covers. darken, multiply and colour burn keep the dark. lighten, screen, colour dodge and add keep the light (screen drops black out: particles and glow on black). overlay, soft light and hard light push contrast. difference and exclusion invert. hue, saturation, colour and luminosity take one part of the plate's colour.</p>
-<p>The line under the blends is the plate's opacity.</p>
+  function notes() {
+    return (
+      `<h1 class="lit">your notes</h1>` +
+      `<p>Anything that feels off, or anything you want. It stays on this phone until you copy it to me.</p>` +
+      `<textarea id="notes" aria-label="Your notes"></textarea>` +
+      `<div class="row"><button class="word off" data-act="list">‹ pages</button>` +
+      `<button class="word lit" id="copyNotes">copy notes</button></div>`
+    );
+  }
 
-<h2 class="lit">the shutter</h2>
-<p>A shutter decides where a plate lands. Tap shutter on a plate to open it. It shows on the photo as thin dashed lines only: the inner line is full strength, and the dotted outer line is where the feather ends. Drag on the photo to move it.</p>
-<p>size, feather, invert. Invert flips it, so the plate lands everywhere except inside the shape. That's how you keep something off the figure. Hold shutter to remove it.</p>
-
-<h2 class="lit">save</h2>
-<p>Tap save. Pick original, post (4:5) or story (9:16). The frame shows as a dashed guide on your whole photo, and you can drag it.</p>
-<p>camera roll saves the full size. instagram makes 1080 wide. Tap once to make the file, then tap again to open the share sheet, and choose Save Image there or Instagram. The share sheet only opens straight from a tap, so it takes two.</p>
-
-<h2 class="lit">back</h2>
-<p>Closes what is open. With everything closed, tap back twice to start over with a new photo.</p>
-
-<h2 class="lit">the light</h2>
-<p>The beam and the letters take their colour from your photo. Lit letters are what is in use. Letters switched off are lights that are off: still coloured, just dark.</p>
-
-<h2 class="lit">your notes</h2>
-<p>Anything that feels off, or anything you want. It stays on this phone until you copy it to me.</p>
-<textarea id="notes" aria-label="Your notes"></textarea>
-<div class="row"><button class="word off" id="copyNotes">copy notes</button><button class="word lit" id="closeGuide">close</button></div>
-`;
+  function show(where) {
+    const g = document.getElementById('guide');
+    at = where;
+    g.innerHTML = where === -1 ? list() : where === 'notes' ? notes() : page(where);
+    g.scrollTop = 0;
+    if (where === 'notes') wireNotes();
+  }
 
   function open() {
     const g = document.getElementById('guide');
-    const ms = HXA.Compositor.measure();
-    g.innerHTML = TEXT.replace('{v}', HXA.DB.version)
-      .replace('{ms}', ms.toFixed(1))
-      .replace('{fps}', ms ? Math.min(120, Math.round(1000 / ms)) : '—');
+    show(-1);
     g.hidden = false;
+    if (!g.dataset.wired) {
+      g.dataset.wired = '1';
+      g.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.i !== undefined) show(b.dataset.i === 'notes' ? 'notes' : Number(b.dataset.i));
+        else if (b.dataset.act === 'list') show(-1);
+        else if (b.dataset.act === 'next') show(at + 1);
+        else if (b.dataset.act === 'close') close();
+        else if (b.id === 'copyNotes') copyNotes();
+      });
+    }
+  }
+
+  function close() {
+    document.getElementById('guide').hidden = true;
+  }
+
+  // ── 3. the notes spot ───────────────────────────────────────────
+
+  function wireNotes() {
     const n = document.getElementById('notes');
     try {
       n.value = localStorage.getItem(KEY) || '';
@@ -71,15 +191,7 @@ window.HXA = window.HXA || {};
         /* kept in the box */
       }
     });
-    document.getElementById('copyNotes').addEventListener('click', copyNotes);
-    document.getElementById('closeGuide').addEventListener('click', close);
   }
-
-  function close() {
-    document.getElementById('guide').hidden = true;
-  }
-
-  // ── 2. the notes spot ───────────────────────────────────────────
 
   async function copyNotes() {
     const b = document.getElementById('copyNotes'),
@@ -91,8 +203,7 @@ window.HXA = window.HXA || {};
       document.getElementById('notes').select();
       b.textContent = 'selected · copy it';
     }
-    b.className = 'word lit';
   }
 
-  HXA.Guide = { open, close };
+  HXA.Guide = { open, close, pages: PAGES };
 })();

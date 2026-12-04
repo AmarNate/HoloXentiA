@@ -1,7 +1,7 @@
 /* HXA · compositor
  * Contents:
  *   1. placing a plate on the frame (cover fit, then his move and scale)
- *   2. the stack: every visible plate onto the one under it, bottom first
+ *   2. the stack: every visible layer onto the one under it, bottom first, then the effects on the result
  *   3. the screen: draw the stack onto the plate on screen, only when something changed
  *   4. the full-size stack for saving, one plate's original at a time
  */
@@ -48,8 +48,8 @@ window.HXA = window.HXA || {};
     return [sx, sy, 0.5 - sx / 2 + p.move.x, 0.5 - sy / 2 - p.move.y];
   }
 
-  // the shutter in the units the shader wants at a render of w x h pixels
-  function shutterUniforms(s, w, h) {
+  // a mask in the units the shaders want at a render of w x h pixels
+  function maskUniforms(s, w, h) {
     const rx = (s.size * Math.min(w, h)) / 2;
     return {
       c: [s.cx, 1 - s.cy, rx, rx * DB.shutter.aspect],
@@ -87,10 +87,10 @@ window.HXA = window.HXA || {};
     gl.uniform4fv(u.u_place, i === 0 ? [1, 1, 0, 0] : place(p, base));
     gl.uniform2f(u.u_frame, to.w, to.h);
     gl.uniform1f(u.u_time, 0);
-    const s = p.shutter;
+    const s = p.mask;
     gl.uniform1i(u.u_shutterOn, s && s.on ? 1 : 0);
     if (s && s.on) {
-      const su = shutterUniforms(s, to.w, to.h);
+      const su = maskUniforms(s, to.w, to.h);
       gl.uniform4fv(u.u_shutter, su.c);
       gl.uniform1f(u.u_feather, su.feather);
       gl.uniform1i(u.u_invert, s.invert ? 1 : 0);
@@ -98,7 +98,7 @@ window.HXA = window.HXA || {};
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  // every visible plate, bottom first; returns the target holding the finished stack
+  // every visible layer, bottom first; returns [the target holding the finished stack, the spare one]
   function stack(w, h) {
     ensureTargets(w, h);
     const plates = P.state.plates,
@@ -110,7 +110,7 @@ window.HXA = window.HXA || {};
       drawPlate(p, i, texFor(p), from, to, base);
       [from, to] = [to, from];
     });
-    return from;
+    return [from, to];
   }
 
   // ── 3. the screen ───────────────────────────────────────────────
@@ -144,7 +144,8 @@ window.HXA = window.HXA || {};
     const t0 = performance.now();
     const w = canvas.width,
       h = canvas.height;
-    const out = stack(w, h);
+    const [layers, spare] = stack(w, h);
+    const [out] = HXA.FX.run(ctx, P.state.effects, layers, spare);
     copyOut(out, null, w, h, false);
     HXA.Compositor.lastMs = performance.now() - t0;
   }
@@ -225,7 +226,17 @@ window.HXA = window.HXA || {};
       HXA.GL.free(ctx, to);
       throw e;
     }
-    HXA.GL.free(ctx, to);
+    // the effects run on the full-size stack too; the buffer they finish in is kept, the other freed
+    let spare;
+    try {
+      [from, spare] = HXA.FX.run(ctx, P.state.effects, from, to);
+      HXA.GL.healthy(ctx, null, null);
+    } catch (e) {
+      HXA.GL.free(ctx, from);
+      HXA.GL.free(ctx, to);
+      throw e;
+    }
+    HXA.GL.free(ctx, spare);
     return from;
   }
 
@@ -253,6 +264,7 @@ window.HXA = window.HXA || {};
   // screen copies that are still in memory, so no plate is lost
   function restore() {
     ctx = HXA.GL.create(canvas);
+    HXA.FX.reset();
     P.state.plates.forEach(p => (p.tex = null));
     pingA = pingB = null;
     request();
@@ -279,6 +291,7 @@ window.HXA = window.HXA || {};
     stackFull,
     readOut,
     restore,
+    maskUniforms,
     placeOf: i => (i === 0 ? [1, 1, 0, 0] : place(P.state.plates[i], P.state.plates[0])),
     free: t => HXA.GL.free(ctx, t),
     maxSize: () => ctx.maxSize,

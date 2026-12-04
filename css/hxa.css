@@ -318,6 +318,42 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+/* what the thing in use does: two short lines at most, held inside the beam */
+.hint {
+  position: absolute;
+  font-size: 9.5px;
+  line-height: 13px;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: normal;
+  overflow: hidden;
+  max-height: 26px;
+  pointer-events: none;
+}
+
+/* the four sections around the X: lamps that never go dark, the open one lit */
+.word.section {
+  width: 80px;
+  text-align: center;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+
+#sections {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 402px;
+  height: 0;
+  z-index: 5;
+}
+
+#guideBtn {
+  left: 161px;
+  width: 80px;
+  text-align: center;
+}
+
 .busy {
   position: absolute;
   left: 0;
@@ -431,8 +467,31 @@ button:disabled {
   font-size: 15px;
 }
 
+/* long reading: the lamps stay on (core colour), a size up, room between the lines */
 #guide p {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--core);
+}
+
+#guide p.off,
+#guide p.small {
+  color: var(--off);
+  font-size: 13px;
+}
+
+#guide nav {
+  display: flex;
+  flex-direction: column;
+  margin: 18px 0;
+}
+
+#guide nav .word.page {
+  height: 46px;
+  font-size: 15px;
+  text-align: left;
+  border-bottom: 1px solid rgba(var(--beam), 0.18);
 }
 
 #guide textarea {
