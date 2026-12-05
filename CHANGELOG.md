@@ -1,5 +1,16 @@
 # HXA · changelog
 
+## α0.2b · 5 Dec 2026 · picks, glass, his split, the home scene
+
+**Asked:** "options blend with the background"; effects "packaged as picks ... select which one you want in a strip" (his PicsArt screenshot as the idea, not the look); a little fade when the deck pops up; THEE rgb split (his 3 Dec 2022 portrait); the home screen and icon as a spotlight from above onto a static hologram with a glitch over it, magenta-red meeting blue meeting teal. All approved on the sheets ("Love it!").
+
+**Done:**
+- Effects open on the picks: a strip of small previews of your own picture with each effect. Tap one to add it; the ones in your stack are lit and numbered in the order the light passes through them; the one you work on carries the bright frame. Hold a lit pick for earlier / later. The old picker dial is gone.
+- Smoked glass under the deck (38 % at its top edge to 74 % low down): the words read on any picture, you still see the picture through it, and it leaves with the deck.
+- The deck fades up out of the X when it opens.
+- rgb split is his split: red one way, cyan (green and blue) the other; starts at 16 px.
+- The home scene: a spotlight from above onto the X as a static hologram, split red / cyan with a violet core, a magenta seam, shifted slices and scanlines, HoloXentiA under it. The app icon is the same scene, square.
+
 ## α0.2a · 4 Dec 2026 · the photo takes the screen
 
 **Asked:** "the ui is still half a screen"; his PicsArt mock-up: the tools as a wide, shallow hologram over the bottom of the full-size photo, everything inside the triangle, retractable; "pitch black so I can see it against a black background".

@@ -59,6 +59,15 @@ One pattern in every section, learned once:
 - **Left edge:** the list (layers top first; effects last-applied on top, the order the light passes through from the X).
 - **Right edge:** what you can do with the one selected (add, mask, hide, remove). Remove asks once more ("sure? tap").
 
+## The deck's glass and the picks
+
+- **Smoked glass** under the deck's light: 38 % black at its top edge, 62 % a fifth of the way down, 74 % at the X. The words read on any picture; the picture still shows through; pulled down, it is gone.
+- **The picks** (effects): a strip of 50 x 50 previews of your own picture with each effect, the name in small lamps under each. Lit: in your stack, with its number (the order the light passes through). Bright frame: the one you are working on.
+
+## The home scene
+
+Before a photo: a spotlight from above (a hot point at its source, a focused cone, a pool on the floor) onto the X as a static hologram, split red against cyan with a violet core, a magenta seam, a few slices shifted sideways and scanlines; HoloXentiA under it in the same split, held tight enough to read. The app icon is the same scene, square. Colours fixed (his split), not read from a photo: there is no photo yet.
+
 ## Names
 
 The standard editor names (layers, mask, blend names, zoom blur…), nothing invented. Every name and its hint lives in `js/terms.js`. The manual (guide) gives each part a page: what it is, how to use it, why it is here.

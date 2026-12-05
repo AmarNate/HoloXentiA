@@ -101,6 +101,16 @@ async function run() {
   const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
   await shot('01_empty');
   log('empty bench', 'shows tap the X, no plate', 'text visible', (await p.locator('#empty').isVisible()) ? 'PASS' : 'FAIL');
+  await p.waitForTimeout(600);
+  const home = await p.evaluate(() => {
+    const c = document.getElementById('home');
+    if (c.hidden) return -1;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let lit = 0;
+    for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 60) lit++;
+    return lit;
+  });
+  log('the home scene', 'a spotlight onto the split hologram, before a photo', `${home} lit samples`, home > 500 ? 'PASS' : 'FAIL');
   log('X tap, no photo: photo picker', 'opens the iPhone photo picker', "picker is the phone's own", 'NEEDS HIS HANDS');
 
   // loading
@@ -115,6 +125,8 @@ async function run() {
     Math.abs(base.w / base.h - ar[0]) < 0.01 && base.mean > 3 ? 'PASS' : 'FAIL'
   );
   await shot('02_base');
+  const homeGone = await p.evaluate(() => document.getElementById('home').hidden);
+  log('a photo lands', 'the home scene goes, the photo on black', `home hidden ${homeGone}`, homeGone ? 'PASS' : 'FAIL');
   await p.setInputFiles('#add', [path.join(PLATES, 'tendrils_on_black.png'), path.join(PLATES, 'particles_on_black.png')]);
   await p.waitForTimeout(1500);
   const three = await picture(p),

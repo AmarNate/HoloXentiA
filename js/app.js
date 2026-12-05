@@ -19,7 +19,8 @@ window.HXA = window.HXA || {};
   let backArmed = 0,
     busy = false,
     lastSection = 'layers',
-    shots = null; // the picks' previews, made when the effects open
+    shots = null, // the picks' previews, made when the effects open
+    homeShown = null; // whether the bench is showing a photo (the home scene draws when it is not)
   // which section's word is lit for each mode
   const SECTION = { layers: 'layers', effects: 'effects', save: null, adjust: 'adjust', looks: 'looks' };
 
@@ -109,6 +110,7 @@ window.HXA = window.HXA || {};
     if (what === 'layout') {
       Li.layout();
       sizeCanvas();
+      homeShown = null;
     }
     Li.applyColour();
     Li.setDeck(st.mode);
@@ -160,7 +162,11 @@ window.HXA = window.HXA || {};
     $('back').textContent = backArmed ? 'start over?' : 'back';
     $('save').className = 'word top ' + (st.mode === 'save' ? 'lit' : 'off');
     $('empty').hidden = has;
-    $('empty').style.top = L.plateBottom - 120 + 'px';
+    $('empty').style.top = L.xY - 110 + 'px';
+    if (has !== homeShown) {
+      homeShown = has;
+      HXA.Home.show(!has);
+    }
     $('plate').style.visibility = has ? 'visible' : 'hidden';
     $('busy').style.top = L.xY - 60 + 'px';
   }

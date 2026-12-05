@@ -24,6 +24,7 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 | `js/beam.js` | the rows in the beam: dials, sliders, hints, lists |
 | `js/touch.js` | hands on the photo; the mask, zoom centre and frame lines |
 | `js/guide.js` | the manual and the notes spot |
+| `js/home.js` | the home scene: the spotlight and the split hologram before a photo |
 | `js/app.js` | what happens when he presses something |
 | `js/vendor/jpeg-encoder.js` | saves photos bigger than the iPhone canvas limit (BSD licence) |
 | `fonts/` | Doto, the dot-light letters (open licence) |
