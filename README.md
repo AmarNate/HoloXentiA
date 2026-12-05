@@ -18,6 +18,8 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 | `js/gl.js` | the graphics chip: the layer shader, textures |
 | `js/fx.js` | the effects: one shader each, run on the finished layers |
 | `js/plates.js` | the layers and effects state, loading photos, the colour read from the photo |
+| `js/frame.js` | the frame: rotate, flip, straighten, the crop kept inside the picture, the maps between screen and photo |
+| `js/adjust.js` | adjust: light and colour, grading, detail, dodge & burn strokes; runs after the layers, before the effects |
 | `js/compositor.js` | stacking the layers (blends, opacity, masks), then the effects; the full-size save |
 | `js/export.js` | save: the frame, the file, the share sheet |
 | `js/light.js` | the layout and the light: beam, backlight, the X |

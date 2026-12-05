@@ -18,11 +18,10 @@ window.HXA = window.HXA || {};
   // the crop rectangle in frame units (top-left origin) for the chosen ratio, kept inside the photo
   function cropRect() {
     const st = P.state,
-      base = st.plates[0],
       r = DB.ratios[st.ratio];
     if (!r) return { x: 0, y: 0, w: 1, h: 1 };
     const want = r[0] / r[1],
-      have = base.W / base.H;
+      have = HXA.Frame.aspect(false); // the picture as framed in adjust (crop, straighten, turn)
     const w = have > want ? want / have : 1,
       h = have > want ? 1 : have / want;
     const x = clamp(st.crop.x - w / 2, 0, 1 - w),
@@ -37,14 +36,14 @@ window.HXA = window.HXA || {};
   // the pixel size the chosen destination gets
   function outSize() {
     const st = P.state,
-      base = st.plates[0],
+      base = HXA.Frame.size(false), // the framed picture in the photo's own pixels
       c = cropRect();
     if (st.dest === 'instagram') {
       const ig = DB.instagram[st.ratio];
       if (ig) return { w: ig[0], h: ig[1] };
-      return { w: 1080, h: Math.round((1080 * (c.h * base.H)) / (c.w * base.W)) };
+      return { w: 1080, h: Math.round((1080 * (c.h * base.h)) / (c.w * base.w)) };
     }
-    return { w: Math.round(c.w * base.W), h: Math.round(c.h * base.H) };
+    return { w: Math.max(1, Math.round(c.w * base.w)), h: Math.max(1, Math.round(c.h * base.h)) };
   }
 
   // ── 2. making the file ──────────────────────────────────────────

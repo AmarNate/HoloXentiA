@@ -68,6 +68,22 @@ One pattern in every section, learned once:
 
 An effect from the picks and an opened mask are trials: on the picture straight away, every control live, kept only by **apply**. **cancel**, back, or leaving the section puts the picture back exactly as it was. A tried pick wears a dashed frame and no number; applied, the frame is solid and numbered.
 
+## Adjust (α0.3)
+
+- **Live, no apply.** Apply is for effects (where you try things); adjust is the dials you turn while you look.
+- **A row of groups** sits at the deck's top edge: light · colour · detail · frame. The deck grows by that row (40), as it grows by the picks strip in effects and looks.
+- **A dot** after an option's name on the dial means it is away from where it started.
+- **Both-ways options** (exposure, contrast…) slide from a tick in the middle; the fill runs from the tick to the knob.
+- **Grading's colour** is a rainbow track; the knob wears the colour it sits on. How much is a second slider, on the row under the hint.
+- **reset · hold to compare · reset all** sit one row up from the bottom, where the deck is wide enough for three words with room round them.
+- **The photo stands above the deck** while framing and while painting dodge & burn: every corner has to be under a finger. Everywhere else the deck still casts over the photo's bottom.
+- **The crop** is drawn as lines only, like the mask: dashed edges, a thirds grid in the beam's light, a lit corner at each corner. While framing the whole view shows (black only outside a levelled photo); leaving frame shows the crop.
+- **The brush** is a dashed ring the size of the stroke, only while the finger is down.
+
+## Looks (α0.3)
+
+The same picks strip as effects: your own picture with each look. Yours first, then neon, film, silver, dusk, mono, THEE, then a dashed **+ save yours**. Tapping one tries it (dashed frame); strength turns it down; apply / cancel as in effects.
+
 ## The home scene
 
 Before a photo: a spotlight from above (a hot point at its source, a focused cone, a pool on the floor) onto the X as a static hologram, split red against cyan with a violet core, a magenta seam, a few slices shifted sideways and scanlines; HoloXentiA under it in the same split, held tight enough to read. The app icon is the same scene, square. Colours fixed (his split), not read from a photo: there is no photo yet.
@@ -91,3 +107,5 @@ The standard editor names (layers, mask, blend names, zoom blur…), nothing inv
 | off lamps read | `tools/colour_check.js`: 4.5:1 or more on all 40 kit photos |
 | every control works | `tools/check.js`: the function list, each result proven |
 | no word cut, hints inside the beam | `tools/check.js`: every section, every word whole, every hint inside the edges |
+| adjust and looks read whole | `tools/check.js`: every adjust and looks state, words whole, hints inside, every control inside the deck |
+| the save is the screen | `tools/check.js`: the saved render against the screen, with a crop, a level, a turn, a mirror and adjust on |

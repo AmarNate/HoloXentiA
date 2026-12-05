@@ -5,14 +5,14 @@
 window.HXA = window.HXA || {};
 
 HXA.DB = {
-  version: 'α0.2c',
+  version: 'α0.3',
   stage: { width: 402, height: 874 },
   // the X, measured from the bottom of the screen; the beam and every row hang off it
   x: { fromBottom: 58 },
   // rows in the beam, measured down from the plate's bottom edge
   // the deck: a wide, shallow hologram cast up from the X over the bottom of the photo (his mock-up, 4 Dec 2026);
   // rows are measured down from its top edge
-  deck: { height: 196, picks: 74, bottomInset: 26, sideInset: 10, baseHalf: 110 },
+  deck: { height: 196, picks: 74, groups: 40, bottomInset: 26, sideInset: 10, baseHalf: 110 },
   rows: { params: 14, slider: 44, value: 56, hint: 74, list: 98, actions: 124 },
   plateGap: 30, // from the X up to the photo's bottom edge: the photo takes the screen
   plateSide: 14, // the plate never comes closer than this to the screen's sides
@@ -38,7 +38,7 @@ HXA.DB = {
   ],
   // saveFramePixels: the biggest stack a save draws (the iPhone's 24 MP photo fits whole; a 48 MP one is saved at 24 MP)
   // four rows fit each edge of the beam: four layers, four effects for now
-  limits: { plates: 4, effects: 4, workLongEdge: 2048, canvasPixels: 16777216, saveFramePixels: 25000000 },
+  limits: { plates: 4, effects: 4, yours: 12, workLongEdge: 2048, canvasPixels: 16777216, saveFramePixels: 25000000 },
   // the mask: an oval on the photo; the layer or effect it sits on lands only inside it (or only outside, inverted)
   shutter: { cx: 0.5, cy: 0.47, size: 0.42, aspect: 1.45, featherAt1080: 60 },
   // the four sections around the X; layers and effects sit nearest it (ruling 2026-12-04d), x on the 402 stage
@@ -97,6 +97,85 @@ HXA.DB = {
     }
   },
   effectOrder: ['rgbsplit', 'glow', 'zoom', 'motion', 'fade', 'vibrance', 'sharpen'],
+  // the option a look's strength turns down to nothing, per effect (0 % strength = the effect's zero)
+  strengthOf: {
+    rgbsplit: 'distance',
+    glow: 'strength',
+    zoom: 'strength',
+    motion: 'length',
+    fade: 'amount',
+    vibrance: 'amount',
+    sharpen: 'amount'
+  },
+
+  // adjust (α0.3): live, no apply (his ruling, 5 Dec 2026: apply is for effects). p: [id, min, max, default, unit]
+  // units: ev (stops) | x (a plain number, -100..100 unless said) | deg
+  adjust: {
+    groups: ['light', 'colour', 'detail', 'frame'],
+    light: [
+      ['exposure', -3, 3, 0, 'ev'],
+      ['contrast', -100, 100, 0, 'x'],
+      ['highlights', -100, 100, 0, 'x'],
+      ['shadows', -100, 100, 0, 'x'],
+      ['whites', -100, 100, 0, 'x'],
+      ['blacks', -100, 100, 0, 'x'],
+      ['dodge', 0, 0, 0, 'brush'] // dodge & burn: painted, not a slider
+    ],
+    colour: [
+      ['warmth', -100, 100, 0, 'x'],
+      ['tint', -100, 100, 0, 'x'],
+      ['saturation', -100, 100, 0, 'x'],
+      ['grading', 0, 0, 0, 'grade'] // three tones, each a hue and an amount
+    ],
+    detail: [
+      ['clarity', -100, 100, 0, 'x'],
+      ['texture', -100, 100, 0, 'x'],
+      ['dehaze', -100, 100, 0, 'x'],
+      ['noise', 0, 100, 0, 'x']
+    ],
+    frame: [
+      ['crop', 0, 0, 0, 'crop'],
+      ['straighten', -45, 45, 0, 'deg'],
+      ['rotate', 0, 0, 0, 'turn'],
+      ['flip', 0, 0, 0, 'turn']
+    ],
+    tones: ['shadows', 'midtones', 'highlights'],
+    ratios: { free: null, original: 'photo', '1:1': [1, 1], '4:5': [4, 5], '9:16': [9, 16] },
+    minCrop: 0.08 // the smallest crop side, frame units
+  },
+  // dodge & burn: a soft round brush on a mask that follows the photo; size in stage px on screen
+  brush: { size: [8, 160, 64], strength: [5, 100, 30], stops: 1.5, maskLongEdge: 1024 },
+
+  // looks (α0.3): whole recipes, light, colour and effects, tried first like an effect; strength scales the recipe
+  // a: adjust values (anything left out stays at its default); g: grading [tone, hue, amount]; fx: [id, {options}]
+  looks: [
+    [
+      'neon',
+      {
+        a: { saturation: 25, contrast: 15 },
+        g: [
+          ['shadows', 240, 40],
+          ['highlights', 310, 30]
+        ],
+        fx: [['glow', { strength: 80 }]]
+      }
+    ],
+    ['film', { a: { warmth: 15, saturation: -20, contrast: -10 }, g: [['highlights', 35, 25]], fx: [['fade', {}]] }],
+    ['silver', { a: { saturation: -65, contrast: 25, warmth: -20, clarity: 20 }, g: [['shadows', 220, 20]], fx: [] }],
+    [
+      'dusk',
+      {
+        a: { warmth: 35, blacks: 15, saturation: 5 },
+        g: [
+          ['shadows', 15, 25],
+          ['highlights', 40, 35]
+        ],
+        fx: []
+      }
+    ],
+    ['mono', { a: { saturation: -100, contrast: 35, clarity: 25, blacks: -10 }, g: [], fx: [] }],
+    ['THEE', { a: { contrast: 12, saturation: 10 }, g: [], fx: [['rgbsplit', {}]] }]
+  ],
   ratios: { original: null, post: [4, 5], story: [9, 16] },
   instagram: { post: [1080, 1350], story: [1080, 1920] },
   jpegQuality: 0.95,

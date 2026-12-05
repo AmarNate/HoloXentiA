@@ -437,6 +437,51 @@ button:disabled {
   box-shadow: 0 0 6px rgba(var(--beam), 0.8);
 }
 
+/* an option that goes both ways: the fill runs from the tick in the middle */
+.track.centre::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 1px;
+  height: 12px;
+  background: rgba(var(--beam), 0.6);
+}
+
+/* grading's colour: the track is the rainbow, the knob wears the colour it sits on */
+.track.hue .dots {
+  top: 13px;
+  height: 4px;
+  border-radius: 2px;
+  opacity: 0.85;
+  background-image: linear-gradient(
+    90deg,
+    hsl(0deg, 80%, 55%),
+    hsl(60deg, 80%, 55%),
+    hsl(120deg, 80%, 50%),
+    hsl(180deg, 80%, 50%),
+    hsl(240deg, 80%, 60%),
+    hsl(300deg, 80%, 58%),
+    hsl(360deg, 80%, 55%)
+  );
+  background-size: auto;
+}
+
+.track.hue .fill {
+  display: none;
+}
+
+.track.hue .knob {
+  background: radial-gradient(
+    circle,
+    #fff 0%,
+    hsl(var(--hue, 180), 90%, 72%) 40%,
+    hsla(var(--hue, 180), 90%, 52%, 0.8) 62%,
+    transparent 100%
+  );
+  box-shadow: 0 0 12px 3px hsla(var(--hue, 180), 90%, 55%, 0.55);
+}
+
 .track .knob {
   position: absolute;
   top: 9px;
@@ -450,8 +495,9 @@ button:disabled {
 
 .value {
   position: absolute;
-  width: 200px;
+  width: 260px;
   text-align: center;
+  white-space: nowrap; /* one line, always: a wrapped value would sit on the hint under it */
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -537,6 +583,23 @@ button:disabled {
 .glyph svg {
   display: block;
   overflow: visible;
+}
+
+/* H and A either side of the X, so the emitter reads HXA (his ask, 5 Dec 2026): switched-off lamps, smaller
+   than the section words, never lit and never a control; the X stays the one light */
+.mark {
+  position: absolute;
+  width: 20px;
+  height: 44px;
+  margin-left: -10px;
+  font-family: 'HXA Doto', ui-monospace, monospace;
+  font-weight: 900;
+  font-size: 13px;
+  line-height: 44px;
+  text-align: center;
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
 }
 
 #x.idle svg {

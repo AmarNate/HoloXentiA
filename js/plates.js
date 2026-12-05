@@ -24,8 +24,37 @@ window.HXA = window.HXA || {};
     ratio: 'post',
     crop: { x: 0.5, y: 0.5 }, // where the post/story frame sits on the photo (its centre, frame units)
     dest: 'roll',
-    colour: null
+    colour: null,
+    // adjust (α0.3): live values, the group and option on the dial, the grading tone, the brush, the frame
+    adj: freshAdjust(),
+    adjGroup: 'light',
+    adjParam: { light: 'exposure', colour: 'warmth', detail: 'clarity', frame: 'crop' },
+    tone: 'shadows',
+    brush: { mode: 'dodge', param: 'size', size: DB.brush.size[2], strength: DB.brush.strength[2] },
+    frame: freshFrame(),
+    comparing: false, // hold to compare: the picture without adjust, for a moment
+    // looks (α0.3): the ones he saved, and a look being tried (kept only by apply)
+    yours: [],
+    look: null
   };
+
+  // every adjust option at its default; grading: each tone a hue and an amount (0 = none)
+  function freshAdjust() {
+    const a = {};
+    ['light', 'colour', 'detail'].forEach(g =>
+      DB.adjust[g].forEach(([id, , , d, unit]) => {
+        if (unit === 'x' || unit === 'ev') a[id] = d;
+      })
+    );
+    a.grade = {};
+    DB.adjust.tones.forEach(t => (a.grade[t] = { h: t === 'shadows' ? 200 : t === 'midtones' ? 30 : 40, a: 0 }));
+    return a;
+  }
+
+  // the frame as it came: no turn, no mirror, level, the whole picture
+  function freshFrame() {
+    return { rot: 0, flip: false, angle: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, base: { x: 0, y: 0, w: 1, h: 1 }, ratio: 'original' };
+  }
 
   function newMask() {
     const s = DB.shutter;
@@ -166,5 +195,18 @@ window.HXA = window.HXA || {};
     return p.map(Math.round);
   }
 
-  HXA.Plates = { state, decode, addPlate, removePlate, movePlate, load, newMask, beamColour, lamps, liftToContrast };
+  HXA.Plates = {
+    state,
+    freshAdjust,
+    freshFrame,
+    decode,
+    addPlate,
+    removePlate,
+    movePlate,
+    load,
+    newMask,
+    beamColour,
+    lamps,
+    liftToContrast
+  };
 })();

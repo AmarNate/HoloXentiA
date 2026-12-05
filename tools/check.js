@@ -148,6 +148,14 @@ async function run() {
   });
   log('screen drops black', 'black around particles vanishes', `corner pixel ${blackKept}`, Math.max(...blackKept) < 40 ? 'PASS' : 'FAIL');
 
+  if (process.env.ONLY === 'a03') {
+    // a quick pass over the α0.3 lines alone (the full run is the one that counts)
+    await adjust(p, shot);
+    await looks(p, shot);
+    log('page errors', 'zero', errs.join(' | ') || 'none', errs.length ? 'FAIL' : 'PASS');
+    await b.close();
+    return report();
+  }
   await frames(p);
   await blends(p, three);
   await opacity(p);
@@ -158,7 +166,11 @@ async function run() {
   await effects(p, shot);
   await readable(p, shot);
   await chrome(p, shot);
+  await marks(p);
   await save(p, shot);
+  await adjust(p, shot);
+  await looks(p, shot);
+  await wide(p, shot);
   await guide(p, shot);
   await backAndOver(p, shot);
   await allBlends(b);
@@ -811,6 +823,46 @@ async function chrome(p, shot) {
   );
 }
 
+// H · X · A: the marks sit in the gaps, touch nothing, and are not controls
+async function marks(p) {
+  const r = await p.evaluate(() => {
+    const box = id => document.getElementById(id).getBoundingClientRect(),
+      h = box('markH'),
+      a = box('markA'),
+      x = box('x'),
+      lay = box('sec-layers'),
+      eff = box('sec-effects'),
+      ink = el => {
+        // the letter's own width, measured on the text, not its box
+        const rg = document.createRange();
+        rg.selectNodeContents(el);
+        return rg.getBoundingClientRect();
+      },
+      ih = ink(document.getElementById('markH')),
+      ia = ink(document.getElementById('markA')),
+      laysText = ink(document.getElementById('sec-layers')),
+      effText = ink(document.getElementById('sec-effects'));
+    return {
+      text: document.getElementById('markH').textContent + document.getElementById('markA').textContent,
+      clearH: [ih.left - laysText.right, x.left + 10 - ih.right],
+      clearA: [ia.left - (x.right - 10), effText.left - ia.right],
+      touch:
+        getComputedStyle(document.getElementById('markH')).pointerEvents +
+        '/' +
+        getComputedStyle(document.getElementById('markA')).pointerEvents,
+      lit: document.getElementById('markH').classList.contains('lit') || document.getElementById('markA').classList.contains('lit'),
+      sizes: [h.width, a.width, lay.width, eff.width]
+    };
+  });
+  const ok = r.text === 'HA' && r.clearH.every(v => v >= 4) && r.clearA.every(v => v >= 4) && r.touch === 'none/none' && !r.lit;
+  log(
+    'H · X · A',
+    'a faint H and A either side of the X, in the gaps with room, never lit, not a control',
+    `${r.text}, room H ${r.clearH.map(v => v.toFixed(0)).join('/')} px, A ${r.clearA.map(v => v.toFixed(0)).join('/')} px, touch ${r.touch}`,
+    ok ? 'PASS' : 'FAIL'
+  );
+}
+
 async function save(p, shot) {
   await p.locator('#save').click();
   await settle(p);
@@ -894,6 +946,677 @@ function jpegSize(buf) {
     i += 2 + len;
   }
   return { w: 0, h: 0 };
+}
+
+// ── α0.3: adjust and looks ─────────────────────────────────────────
+
+// the picture drawn now (the test machine draws in software, so a frame asked for may not have landed yet)
+async function fresh(p) {
+  await p.evaluate(() => HXA.Compositor.draw());
+  return picture(p);
+}
+async function freshPx(p) {
+  await p.evaluate(() => HXA.Compositor.draw());
+  return grab(p);
+}
+// share of the plate's pixels that changed between two reads
+const share = (a, b) => changedPx(a, b) / a.length;
+
+// a dial option by name: the neighbour toward it is tapped until it is the lit one (far names sit past the dial's box)
+async function dialPick(p, name) {
+  for (let i = 0; i < 12; i++) {
+    const at = await p.evaluate(n => {
+      const ws = [...document.querySelectorAll('.dial .word')],
+        lit = ws.findIndex(w => w.classList.contains('lit')),
+        want = ws.findIndex(w => w.textContent.replace(' •', '') === n);
+      return [lit, want];
+    }, name);
+    if (at[0] === at[1] || at[1] < 0) return;
+    const next = p.locator('.dial .word').nth(at[0] + (at[1] > at[0] ? 1 : -1)),
+      b = await next.boundingBox();
+    await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await settle(p);
+  }
+}
+
+// a slider by its order in the deck, pressed at a fraction of its length
+async function slide(p, i, frac) {
+  const b = await p.locator('#beam .track').nth(i).boundingBox();
+  await p.mouse.click(b.x + b.width * frac, b.y + b.height / 2);
+  await p.waitForTimeout(400);
+}
+
+// the words cut, and the hint past the beam, in the deck as it is now
+async function cutNow(p) {
+  return p.evaluate(() => {
+    const cut = [...document.querySelectorAll('#beam .word')].filter(
+      w => !w.closest('.dial') && w.offsetParent && w.scrollWidth > w.clientWidth + 1
+    );
+    document.querySelectorAll('#beam .deckRow').forEach(r => {
+      if (r.scrollWidth > r.clientWidth + 1) cut.push({ textContent: '[row ' + r.textContent + ']' });
+    });
+    const h = document.getElementById('hintLine');
+    let out = 0;
+    if (h) {
+      const r = h.getBoundingClientRect(),
+        k = HXA.Light.L.s,
+        y = r.bottom / k;
+      if (h.scrollHeight > h.clientHeight + 1) out++;
+      if (r.left / k < HXA.Light.edgeX(-1, y) - 2 || r.right / k > HXA.Light.edgeX(1, y) + 2) out++;
+    }
+    const v = document.getElementById('valueLine');
+    if (v && (v.scrollWidth > v.clientWidth + 1 || v.getBoundingClientRect().height > 26 * HXA.Light.L.s))
+      cut.push({ textContent: '[value ' + v.textContent + ']' });
+    const top = HXA.Light.L.deckTop * k0();
+    function k0() {
+      return HXA.Light.L.s;
+    }
+    const above = [...document.querySelectorAll('#beam button, #beam .track')].filter(e => e.getBoundingClientRect().top < top - 1).length;
+    return { cut: cut.map(w => w.textContent), out, above };
+  });
+}
+
+// the saved render at the screen's size against the screen (the frame and adjust included)
+async function saveMatch(p) {
+  return p.evaluate(async () => {
+    const C = HXA.Compositor,
+      cv = document.getElementById('plate'),
+      gl = cv.getContext('webgl2'),
+      w = cv.width,
+      h = cv.height;
+    C.draw();
+    const scr = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, scr);
+    const t = await C.stackFull(w, h),
+      sav = C.readOut(t, [0, 0, 1, 1], w, h);
+    C.free(t);
+    let up = 0,
+      over = 0,
+      n = 0;
+    for (let y = 0; y < h; y += 7)
+      for (let x = 0; x < w; x += 7) {
+        const s = ((h - 1 - y) * w + x) * 4,
+          v = (y * w + x) * 4,
+          o = ((h - 1 - y) * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          up += Math.abs(scr[s + c] - sav[v + c]);
+          over += Math.abs(scr[s + c] - sav[o + c]);
+        }
+        n += 3;
+      }
+    return [up / n, over / n];
+  });
+}
+
+async function adjust(p, shot) {
+  // a clean start on a colour photo (the earlier lines leave particles at the bottom of the stack): adjust is read
+  // on a real picture, with no effects in the way
+  await p.evaluate(() => HXA.App.startOver());
+  await p.setInputFiles('#pick', path.join(PLATES, 'colour_top.jpg'));
+  await p.waitForTimeout(2500);
+  await p.locator('#sec-adjust').click();
+  await p.waitForTimeout(800);
+  const groups = await p.locator('#beam .deckRow.groups .word').allTextContents(),
+    litG = await p.locator('#beam .deckRow.groups .word.lit').allTextContents();
+  log(
+    'adjust',
+    'opens on a row of light · colour · detail · frame, light lit, its dial under it',
+    `${groups.join(' · ')} (lit ${litG.join()})`,
+    groups.join() === 'light,colour,detail,frame' && litG.join() === 'light' ? 'PASS' : 'FAIL'
+  );
+  await shot('20_adjust_light');
+  const bh = await p.evaluate(() => [HXA.Terms.hint('colour'), HXA.Terms.hint('saturation'), HXA.Terms.adjHint('saturation')]);
+  log(
+    'blend hints and adjust hints apart',
+    'colour and saturation keep their blend hints in layers; adjust has its own',
+    bh.join(' | '),
+    bh[0] !== bh[2] && bh[1] !== bh[2] && /colour/.test(bh[2]) ? 'PASS' : 'FAIL'
+  );
+  const c0 = await cutNow(p);
+  const base = await fresh(p);
+  // every option that is a slider changes the picture, live
+  const opts = {
+    light: ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks'],
+    colour: ['warmth', 'tint', 'saturation'],
+    detail: ['clarity', 'texture', 'dehaze', 'noise']
+  };
+  const moved = [],
+    cuts = [c0];
+  for (const g of Object.keys(opts)) {
+    await tapText(p, g);
+    for (const o of opts[g]) {
+      await dialPick(p, o);
+      const before = await freshPx(p);
+      await slide(p, 0, 0.95);
+      const after = await freshPx(p);
+      // noise smooths grain the test photo hardly has: any pixel it touches counts for it
+      const sh = o === 'noise' ? before.reduce((t, v, i) => t + (v !== after[i] ? 1 : 0), 0) / before.length : share(before, after);
+      moved.push(`${o} ${(sh * 100).toFixed(1)}%`);
+      cuts.push(await cutNow(p));
+    }
+  }
+  // whites and highlights reach only the brightest pixels: a few tenths of a percent of this photo is them
+  const allMoved = moved.every(m => parseFloat(m.split(' ').pop()) > 0.2);
+  log(
+    'every adjust slider (light, colour, detail)',
+    'each changes the picture, live, nothing to apply',
+    moved.join(', '),
+    allMoved ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'light');
+  const dots = await p.locator('.dial .word', { hasText: '•' }).count();
+  log(
+    'a dot on what was changed',
+    'every option moved wears a dot on the dial',
+    `${dots} dotted on light (6 moved)`,
+    dots >= 6 ? 'PASS' : 'FAIL'
+  );
+  // reset one
+  await dialPick(p, 'exposure');
+  const ev0 = await p.evaluate(() => HXA.Plates.state.adj.exposure);
+  await tapText(p, 'reset');
+  const ev1 = await p.evaluate(() => HXA.Plates.state.adj.exposure);
+  log('reset', 'puts the option in use back', `exposure ${ev0} -> ${ev1}`, ev0 !== 0 && ev1 === 0 ? 'PASS' : 'FAIL');
+  // hold to compare
+  const withAdj = await freshPx(p);
+  const cmp = p.locator('#beam button', { hasText: 'hold to compare' }).first(),
+    cb = await cmp.boundingBox();
+  await p.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(600);
+  const held = await fresh(p);
+  await p.mouse.up();
+  await p.waitForTimeout(600);
+  const after = await freshPx(p);
+  log(
+    'hold to compare',
+    'the picture without adjust while held, back when let go',
+    `held vs no adjust ${diff(held, base).toFixed(2)}, released matches ${changedPx(withAdj, after) === 0}`,
+    diff(held, base) < 0.05 && changedPx(withAdj, after) === 0 ? 'PASS' : 'FAIL'
+  );
+  // grading
+  await tapText(p, 'colour');
+  await dialPick(p, 'grading');
+  const gpics = [];
+  for (const t of ['shadows', 'midtones', 'highlights']) {
+    await tapText(p, t);
+    const b0 = await freshPx(p);
+    await slide(p, 1, 0.9); // how much
+    const b1 = await freshPx(p);
+    await slide(p, 0, 0.1); // a colour
+    const b2 = await freshPx(p);
+    gpics.push(`${t}: amount ${(share(b0, b1) * 100).toFixed(1)}%, colour ${(share(b1, b2) * 100).toFixed(1)}%`);
+  }
+  cuts.push(await cutNow(p));
+  await shot('21_adjust_grading');
+  log(
+    'grading: shadows / midtones / highlights, colour, how much',
+    'each tone takes its own colour; both sliders change the picture',
+    gpics.join('; '),
+    gpics.every(g => g.match(/[\d.]+/g).every(n => parseFloat(n) > 0.1)) ? 'PASS' : 'FAIL'
+  );
+  // reset all asks once more, then puts light, colour and detail back
+  await tapText(p, 'light');
+  await tapText(p, 'reset all');
+  const asked = await p.locator('#beam button', { hasText: 'sure?' }).count();
+  await tapText(p, 'sure?');
+  await p.waitForTimeout(600);
+  const clean = await p.evaluate(() => HXA.Adjust.idle(HXA.Plates.state.adj));
+  const back0 = await fresh(p);
+  log(
+    'reset all',
+    'asks once more, then puts light, colour and detail back',
+    `asked ${asked}, idle ${clean}, picture vs start ${diff(back0, base).toFixed(2)}`,
+    asked === 1 && clean && diff(back0, base) < 0.05 ? 'PASS' : 'FAIL'
+  );
+
+  // dodge & burn
+  await dialPick(p, 'dodge & burn');
+  await p.waitForTimeout(800);
+  const L = await p.evaluate(() => [HXA.Light.L.plate, HXA.Light.L.deckTop, HXA.Light.L.s]);
+  const [pl, deckTop, k] = L;
+  log(
+    'dodge & burn: the photo above the deck',
+    'the whole photo stands above the deck, every corner reachable',
+    `photo bottom ${(pl.y + pl.h).toFixed(0)}, deck top ${deckTop.toFixed(0)}`,
+    pl.y + pl.h <= deckTop ? 'PASS' : 'FAIL'
+  );
+  const paintAt = async (fx, fy, n) => {
+    const x0 = (pl.x + pl.w * fx) * k,
+      y0 = (pl.y + pl.h * fy) * k;
+    await p.mouse.move(x0, y0);
+    await p.mouse.down();
+    for (let i = 1; i <= n; i++) await p.mouse.move(x0 + i * 6, y0 + (i % 2) * 4);
+    const ring = await p.locator('#over .brushRing').count();
+    await p.mouse.up();
+    await p.waitForTimeout(500);
+    return ring;
+  };
+  const d0 = await fresh(p);
+  for (let i = 0; i < 3; i++) await paintAt(0.44, 0.4, 10);
+  const ringShown = await paintAt(0.44, 0.4, 10);
+  const d1 = await fresh(p);
+  await shot('22_adjust_dodge');
+  await tapText(p, 'burn');
+  for (let i = 0; i < 4; i++) await paintAt(0.44, 0.55, 10);
+  const d2 = await fresh(p);
+  const meanAt = (pc, fy) => {
+    const row = 15 - Math.min(15, Math.floor(fy * 16)); // the plate is read bottom row first
+    return pc.fp.slice(row * 16 + 7, row * 16 + 9).reduce((a, b) => a + b, 0) / 2;
+  };
+  log(
+    'dodge: paint on the photo',
+    'paints light on where the finger goes; the dashed ring is the brush',
+    `there ${meanAt(d0, 0.4).toFixed(1)} -> ${meanAt(d1, 0.4).toFixed(1)}, ring shown ${ringShown}`,
+    meanAt(d1, 0.4) > meanAt(d0, 0.4) + 0.5 && ringShown === 1 ? 'PASS' : 'FAIL'
+  );
+  log(
+    'burn',
+    'paints light off where the finger goes',
+    `there ${meanAt(d1, 0.55).toFixed(1)} -> ${meanAt(d2, 0.55).toFixed(1)}`,
+    meanAt(d2, 0.55) < meanAt(d1, 0.55) - 0.3 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'erase');
+  for (let i = 0; i < 6; i++) await paintAt(0.44, 0.4, 10);
+  const d3 = await fresh(p);
+  log(
+    'erase',
+    'rubs out what was painted',
+    `there ${meanAt(d2, 0.4).toFixed(1)} -> ${meanAt(d3, 0.4).toFixed(1)} (unpainted ${meanAt(d0, 0.4).toFixed(1)})`,
+    meanAt(d3, 0.4) < meanAt(d2, 0.4) - 0.3 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'strength');
+  const vs = await p.locator('#valueLine').textContent();
+  await slide(p, 0, 0.9);
+  const vs2 = await p.locator('#valueLine').textContent();
+  await tapText(p, 'size');
+  const vz = await p.locator('#valueLine').textContent();
+  await slide(p, 0, 0.2);
+  const vz2 = await p.locator('#valueLine').textContent();
+  log(
+    'size / strength',
+    'switch what the slider moves',
+    `${vs} -> ${vs2}; ${vz} -> ${vz2}`,
+    /strength/.test(vs) && vs !== vs2 && /size/.test(vz) && vz !== vz2 ? 'PASS' : 'FAIL'
+  );
+  cuts.push(await cutNow(p));
+  await tapText(p, 'clear');
+  await tapText(p, 'sure?');
+  await p.waitForTimeout(600);
+  const d4 = await fresh(p),
+    gone = await p.evaluate(() => !HXA.Adjust.painted());
+  log(
+    'clear',
+    'asks once more, then every stroke is gone',
+    `no strokes ${gone}, picture vs unpainted ${diff(d4, d0).toFixed(2)}`,
+    gone && diff(d4, d0) < 0.05 ? 'PASS' : 'FAIL'
+  );
+
+  // the frame
+  await tapText(p, 'frame');
+  await p.waitForTimeout(900);
+  const fr = await p.evaluate(() => [
+    HXA.Light.L.plate,
+    HXA.Light.L.deckTop,
+    document.querySelectorAll('#over .cropLines').length,
+    HXA.Frame.aspect(true)
+  ]);
+  const cv = await p.evaluate(() => [document.getElementById('plate').width, document.getElementById('plate').height]);
+  log(
+    'frame',
+    'the whole photo above the deck, the crop dashed on it with a thirds grid',
+    `photo bottom ${(fr[0].y + fr[0].h).toFixed(0)} / deck ${fr[1].toFixed(0)}, crop lines ${fr[2]}, shape ${(cv[0] / cv[1]).toFixed(3)} vs ${fr[3].toFixed(3)}`,
+    fr[0].y + fr[0].h <= fr[1] && fr[2] === 1 && Math.abs(cv[0] / cv[1] - fr[3]) < 0.01 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, '1:1');
+  const sq = await p.evaluate(() => HXA.Frame.size(false));
+  log(
+    'crop shape: 1:1',
+    'the crop becomes square',
+    `${Math.round(sq.w)} × ${Math.round(sq.h)}`,
+    Math.abs(sq.w / sq.h - 1) < 0.01 ? 'PASS' : 'FAIL'
+  );
+  const rects = [];
+  for (const r of ['free', 'original', '4:5', '9:16']) {
+    await tapText(p, r);
+    const z = await p.evaluate(() => HXA.Frame.size(false));
+    rects.push(`${r} ${(z.w / z.h).toFixed(3)}`);
+  }
+  const photoAr = await p.evaluate(() => HXA.Plates.state.plates[0].W / HXA.Plates.state.plates[0].H);
+  const rOk = rects.every(r => {
+    const [n, v] = r.split(' '),
+      want = n === '4:5' ? 0.8 : n === '9:16' ? 0.5625 : photoAr;
+    return Math.abs(parseFloat(v) - want) < 0.01;
+  });
+  log(
+    'crop shape: free / original / 4:5 / 9:16',
+    'each sets its shape (free and original start as the photo)',
+    rects.join(', '),
+    rOk ? 'PASS' : 'FAIL'
+  );
+  // a corner dragged in, then the middle dragged
+  const cornerDrag = async (fx, fy, dx, dy) => {
+    const P0 = await p.evaluate(() => HXA.Light.L.plate);
+    const x0 = (P0.x + P0.w * fx) * k,
+      y0 = (P0.y + P0.h * fy) * k;
+    await p.mouse.move(x0, y0);
+    await p.mouse.down();
+    for (let i = 1; i <= 6; i++) await p.mouse.move(x0 + (dx * k * i) / 6, y0 + (dy * k * i) / 6);
+    await p.mouse.up();
+    await settle(p);
+  };
+  await tapText(p, 'free');
+  const cA = await p.evaluate(() => ({ ...HXA.Plates.state.frame.crop }));
+  await cornerDrag(0.002, 0.002, 40, 50);
+  const cB = await p.evaluate(() => ({ ...HXA.Plates.state.frame.crop }));
+  await cornerDrag(0.5, 0.5, -20, -20);
+  const cC = await p.evaluate(() => ({ ...HXA.Plates.state.frame.crop }));
+  log(
+    'drag a crop corner, then its middle',
+    'the corner sizes the crop from the opposite corner; the middle moves it',
+    `w ${cA.w.toFixed(2)} -> ${cB.w.toFixed(2)}, x ${cB.x.toFixed(3)} -> ${cC.x.toFixed(3)}`,
+    cB.w < cA.w - 0.05 && cB.x > 0.05 && cC.x < cB.x && Math.abs(cC.w - cB.w) < 1e-6 ? 'PASS' : 'FAIL'
+  );
+  await shot('23_adjust_frame');
+  cuts.push(await cutNow(p));
+  // straighten: the photo levels and the crop never shows black
+  await tapText(p, 'original');
+  await dialPick(p, 'straighten');
+  const s0 = await freshPx(p);
+  await slide(p, 0, 0.62);
+  const s1 = await freshPx(p),
+    st1 = await p.evaluate(() => [
+      HXA.Plates.state.frame.angle,
+      HXA.Frame.fits(HXA.Plates.state.frame.crop),
+      HXA.Plates.state.frame.crop.w
+    ]);
+  log(
+    'straighten',
+    'levels the photo; the crop zooms in so no black corner shows',
+    `angle ${st1[0]}°, crop holds only picture ${st1[1]}, crop width ${st1[2].toFixed(3)}, ${(share(s0, s1) * 100).toFixed(0)}% of pixels moved`,
+    Math.abs(st1[0]) > 5 && st1[1] && st1[2] < 0.99 && share(s0, s1) > 0.05 ? 'PASS' : 'FAIL'
+  );
+  await slide(p, 0, 0.5);
+  const lv = await p.evaluate(() => [HXA.Plates.state.frame.angle, HXA.Plates.state.frame.crop.w, HXA.Plates.state.frame.crop.h]);
+  log(
+    'straighten back to level',
+    'the crop grows back to the whole photo',
+    `angle ${lv[0]}°, crop ${lv[1].toFixed(3)} × ${lv[2].toFixed(3)}`,
+    lv[0] === 0 && lv[1] > 0.999 && lv[2] > 0.999 ? 'PASS' : 'FAIL'
+  );
+  await slide(p, 0, 0.62);
+  // rotate and flip
+  const r0 = await p.evaluate(() => HXA.Frame.aspect(true));
+  await tapText(p, 'rotate ↻');
+  await p.waitForTimeout(700);
+  const r1 = await p.evaluate(() => [HXA.Frame.aspect(true), HXA.Plates.state.frame.rot]);
+  log(
+    'rotate ↻',
+    'a quarter turn: the photo stands on its side',
+    `shape ${r0.toFixed(3)} -> ${r1[0].toFixed(3)}, turn ${r1[1]}`,
+    Math.abs(r1[0] - 1 / r0) < 0.01 && r1[1] === 1 ? 'PASS' : 'FAIL'
+  );
+  const a0 = await p.evaluate(() => HXA.Plates.state.frame.angle);
+  const f0 = await freshPx(p);
+  await tapText(p, 'flip ⇋');
+  await p.waitForTimeout(700);
+  const f1 = await freshPx(p),
+    fl = await p.evaluate(() => HXA.Plates.state.frame.flip),
+    a1 = await p.evaluate(() => HXA.Plates.state.frame.angle);
+  log(
+    'flip a levelled photo',
+    'the mirror keeps it level: the level turns the other way',
+    `${a0}° -> ${a1}°`,
+    a1 === -a0 && a0 !== 0 ? 'PASS' : 'FAIL'
+  );
+  log(
+    'flip ⇋',
+    'mirrors it left to right',
+    `mirrored ${fl}, ${(share(f0, f1) * 100).toFixed(0)}% of pixels moved`,
+    fl && share(f0, f1) > 0.05 ? 'PASS' : 'FAIL'
+  );
+  await dialPick(p, 'rotate');
+  cuts.push(await cutNow(p));
+  await dialPick(p, 'flip');
+  cuts.push(await cutNow(p));
+  await dialPick(p, 'crop');
+  cuts.push(await cutNow(p));
+  // leaving the frame shows the crop; the save matches the screen with the frame and adjust on
+  await tapText(p, 'light');
+  await dialPick(p, 'exposure');
+  await slide(p, 0, 0.7);
+  await p.waitForTimeout(800);
+  const out = await p.evaluate(() => [
+    document.getElementById('plate').width / document.getElementById('plate').height,
+    HXA.Frame.aspect(false)
+  ]);
+  log(
+    'leave the frame',
+    'the crop is what shows',
+    `shown ${out[0].toFixed(3)}, crop ${out[1].toFixed(3)}`,
+    Math.abs(out[0] - out[1]) < 0.01 ? 'PASS' : 'FAIL'
+  );
+  await shot('24_framed');
+  const m = await saveMatch(p);
+  log(
+    'the saved file matches the screen (frame + adjust)',
+    'cropped, levelled, turned, mirrored and adjusted the same, same way up',
+    `mean difference ${m[0].toFixed(2)} (turned over ${m[1].toFixed(1)})`,
+    m[0] < 4 && m[1] > m[0] * 2 ? 'PASS' : 'FAIL'
+  );
+  await p.locator('#save').click();
+  await settle(p);
+  const so = await p.evaluate(() => {
+    HXA.Plates.state.dest = 'roll'; // the full-size save (the instagram one is a fixed 1080 wide)
+    return [HXA.Export.outSize(), HXA.Frame.size(false)];
+  });
+  log(
+    'save after framing',
+    'the save starts from the framed picture (its post / story guide sits on the crop)',
+    `post ${so[0].w} × ${so[0].h} from a ${Math.round(so[1].w)} × ${Math.round(so[1].h)} crop`,
+    so[0].w <= so[1].w + 1 && so[0].h <= so[1].h + 1 && Math.abs(so[0].w / so[0].h - 0.8) < 0.01 ? 'PASS' : 'FAIL'
+  );
+  // a mask on a layer stays on the photo through the turn
+  await p.locator('#sec-adjust').click();
+  await settle(p);
+  await tapText(p, 'frame');
+  await tapText(p, 'reset frame');
+  await tapText(p, 'sure?');
+  await p.waitForTimeout(600);
+  const ident = await p.evaluate(() => HXA.Frame.isIdentity());
+  log('reset frame', 'asks once more, then the photo as it came', `as it came ${ident}`, ident ? 'PASS' : 'FAIL');
+  await tapText(p, 'light');
+  await tapText(p, 'reset all');
+  await tapText(p, 'sure?');
+  const bad = cuts.filter(c => c.cut.length || c.out || c.above);
+  log(
+    'adjust reads whole',
+    'every word whole, every hint inside the beam, every control inside the deck, in every adjust state',
+    bad.length ? bad.map(c => JSON.stringify(c)).join(' ') : `${cuts.length} states clean`,
+    bad.length ? 'FAIL' : 'PASS'
+  );
+}
+
+async function looks(p, shot) {
+  p.on('dialog', d => d.accept('mine'));
+  await p.evaluate(() => {
+    try {
+      localStorage.removeItem('hxa.yours');
+    } catch {
+      /* none */
+    }
+    HXA.Plates.state.yours = [];
+  });
+  await p.locator('#sec-looks').click();
+  await p.waitForTimeout(1500);
+  const names = await p.locator('#beam .pick .name').allTextContents();
+  const distinct = await p.evaluate(() => {
+    const cs = [...document.querySelectorAll('#beam .pick canvas')].slice(0, 6).map(c => c.toDataURL());
+    return new Set(cs).size;
+  });
+  log(
+    'looks',
+    'a pick for every look (your photo with it), + save yours at the end',
+    `${names.join(', ')}; ${distinct} distinct previews`,
+    names.join() === 'neon,film,silver,dusk,mono,THEE,+ save yours' && distinct === 6 ? 'PASS' : 'FAIL'
+  );
+  const c0 = await cutNow(p);
+  const before = await freshPx(p),
+    bPic = await fresh(p),
+    stBefore = await p.evaluate(() => JSON.stringify([HXA.Plates.state.adj, HXA.Plates.state.effects]));
+  const tryOne = async n => {
+    await p.locator('#beam .pick', { hasText: n }).first().click();
+    await p.waitForTimeout(900);
+  };
+  await tryOne('neon');
+  const t1 = await fresh(p),
+    acts = await p.locator('#beam .deckRow.actions .word').allTextContents();
+  await shot('25_looks_trying');
+  const c1 = await cutNow(p);
+  log(
+    'tap a look',
+    'tried on the picture; apply and cancel right there',
+    `picture moved ${diff(bPic, t1).toFixed(1)}; ${acts.join(' · ')}`,
+    diff(bPic, t1) > 0.5 && acts[0] === 'apply neon' && acts[1] === 'cancel' ? 'PASS' : 'FAIL'
+  );
+  await slide(p, 0, 0.005);
+  const t0 = await fresh(p);
+  await slide(p, 0, 0.99);
+  const t2 = await fresh(p);
+  log(
+    'strength',
+    'turns the look down to nothing and back up',
+    `0 % vs before ${diff(t0, bPic).toFixed(2)}, 100 % vs before ${diff(t2, bPic).toFixed(1)}`,
+    diff(t0, bPic) < 0.3 && diff(t2, bPic) > 0.5 ? 'PASS' : 'FAIL'
+  );
+  await tryOne('mono');
+  const t3 = await fresh(p),
+    act2 = await p.locator('#beam .deckRow.actions .word').first().textContent();
+  log(
+    'tap another look',
+    'the trial swaps to it',
+    `${act2}, picture moved ${diff(t2, t3).toFixed(1)}`,
+    act2 === 'apply mono' && diff(t2, t3) > 0.5 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'cancel');
+  await p.waitForTimeout(700);
+  const after = await freshPx(p),
+    stAfter = await p.evaluate(() => JSON.stringify([HXA.Plates.state.adj, HXA.Plates.state.effects]));
+  log(
+    'cancel',
+    'everything back exactly as it was',
+    `picture same ${changedPx(before, after) === 0}, settings same ${stAfter === stBefore}`,
+    changedPx(before, after) === 0 && stAfter === stBefore ? 'PASS' : 'FAIL'
+  );
+  await tryOne('film');
+  await p.locator('#x').click(); // leave by the X: the picture must redraw itself, no draw is forced here
+  await p.waitForTimeout(1500);
+  const left = await grab(p),
+    leftSt = await p.evaluate(() => [HXA.Plates.state.look, JSON.stringify([HXA.Plates.state.adj, HXA.Plates.state.effects])]);
+  log(
+    'leave while trying',
+    'the look is thrown away',
+    `trial ${leftSt[0]}, picture same ${changedPx(before, left) === 0}`,
+    leftSt[0] === null && leftSt[1] === stBefore && changedPx(before, left) === 0 ? 'PASS' : 'FAIL'
+  );
+  await p.locator('#sec-looks').click();
+  await p.waitForTimeout(1200);
+  await tryOne('THEE');
+  await tapText(p, 'apply THEE');
+  await p.waitForTimeout(700);
+  const kept = await p.evaluate(() => [
+    HXA.Plates.state.look,
+    HXA.Plates.state.effects.map(e => e.id).join(),
+    HXA.Plates.state.adj.contrast
+  ]);
+  log(
+    'apply',
+    'keeps the look: its adjust and its effects',
+    `effects ${kept[1]}, contrast ${kept[2]}, trial ${kept[0]}`,
+    kept[0] === null && kept[1] === 'rgbsplit' && kept[2] === 12 ? 'PASS' : 'FAIL'
+  );
+  await p.locator('#beam .pick', { hasText: '+ save yours' }).click();
+  await p.waitForTimeout(1200);
+  const sv = await p.evaluate(() => [
+      HXA.Plates.state.yours.map(y => y.name).join(),
+      localStorage.getItem('hxa.yours') ? 'kept' : 'not kept'
+    ]),
+    first = await p.locator('#beam .pick .name').first().textContent(),
+    vline = await p.locator('#valueLine').textContent();
+  await shot('26_looks_saved');
+  const c2 = await cutNow(p);
+  log(
+    '+ save yours',
+    'what you have now becomes a look of your own, first on the strip, kept on this phone',
+    `${sv[0]} (${sv[1]}), first pick ${first}, "${vline}"`,
+    sv[0] === 'yours 1' && sv[1] === 'kept' && first === 'yours 1' && /saved as yours 1/.test(vline) ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'rename');
+  await p.waitForTimeout(500);
+  const rn = await p.evaluate(() => HXA.Plates.state.yours[0].name);
+  log('rename one of yours', 'names it', rn, rn === 'mine' ? 'PASS' : 'FAIL');
+  // yours come back after a reload
+  await p.evaluate(() => {
+    HXA.Plates.state.yours = [];
+  });
+  const back = await p.evaluate(() => {
+    const v = JSON.parse(localStorage.getItem('hxa.yours'));
+    return v.map(y => y.name).join();
+  });
+  log('yours stay on this phone', 'saved in this browser, read back when HXA opens', `stored: ${back}`, back === 'mine' ? 'PASS' : 'FAIL');
+  await p.evaluate(() => {
+    HXA.Plates.state.yours = JSON.parse(localStorage.getItem('hxa.yours'));
+    HXA.App.changed('rows');
+  });
+  await hold(p, p.locator('#beam .pick', { hasText: 'mine' }).first());
+  const menu = await p.locator('#beam .deckRow.actions .word').allTextContents();
+  await tapText(p, 'remove');
+  await tapText(p, 'sure?');
+  const rm = await p.evaluate(() => HXA.Plates.state.yours.length);
+  log(
+    'hold one of yours: remove',
+    'hold shows rename and remove; remove asks once more',
+    `${menu.join(' · ')}; ${rm} left`,
+    menu.join() === 'rename,remove' && rm === 0 ? 'PASS' : 'FAIL'
+  );
+  const bad = [c0, c1, c2].filter(c => c.cut.length || c.out || c.above);
+  log(
+    'looks reads whole',
+    'every word whole, every hint inside, every control inside the deck',
+    bad.length ? JSON.stringify(bad) : '3 states clean',
+    bad.length ? 'FAIL' : 'PASS'
+  );
+  // leave HXA as the next checks expect it: no effects added by the look, adjust back
+  await p.evaluate(() => {
+    HXA.Plates.state.effects = [];
+    HXA.Plates.state.adj = HXA.Plates.freshAdjust();
+    HXA.App.changed('picture');
+  });
+}
+
+// a wide photo sits in the middle of its room: the deck no longer covers most of it (his phone, 5 Dec 2026)
+async function wide(p, shot) {
+  await p.evaluate(() => HXA.App.startOver());
+  await p.setInputFiles('#pick', path.join(PLATES, 'colour_base.jpg'));
+  await p.waitForTimeout(2500);
+  const res = [];
+  for (const id of ['layers', 'effects', 'adjust', 'looks']) {
+    if (id !== 'layers') await p.locator('#sec-' + id).click();
+    await p.waitForTimeout(900);
+    const r = await p.evaluate(() => [HXA.Light.L.plate, HXA.Light.L.deckTop]);
+    const under = Math.max(0, r[0].y + r[0].h - r[1]) / r[0].h;
+    res.push(`${id} ${(under * 100).toFixed(0)}% under the deck`);
+  }
+  await p.locator('#sec-layers').click();
+  await p.waitForTimeout(900);
+  await shot('27_wide_photo');
+  log(
+    'a wide photo (16:9)',
+    'sits in the middle of the room, whole, with the deck clear of it (or nearly)',
+    res.join(', '),
+    res.every(x => parseInt(x.split(' ')[1]) <= 10) ? 'PASS' : 'FAIL'
+  );
 }
 
 async function guide(p, shot) {

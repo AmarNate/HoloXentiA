@@ -1,4 +1,4 @@
-# HXA · function list (α0.2c, run 5 Dec 2026 on the test machine: Chromium, 402x874 at 3x, touch, software graphics)
+# HXA · function list (α0.3, run 5 Dec 2026 on the test machine: Chromium, 402x874 at 3x, touch, software graphics)
 
 | # | What he presses | What it should do | Proof | Result |
 |---|---|---|---|---|
@@ -9,7 +9,7 @@
 | 5 | a photo lands | the home scene goes, the photo on black | home hidden true | PASS |
 | 6 | + layer (two at once) | adds both on top, screen | 3 plates, picture moved 22.3, mean 24.4 -> 35.5 | PASS |
 | 7 | screen drops black | black around particles vanishes | corner pixel 16,16,16 | PASS |
-| 8 | frame time, 3 plates, slider moving | under 35.7 ms (28 fps) on the phone | test machine (software graphics): median 138.4 ms, worst 145.7 ms; phone reads its own in the guide | NEEDS HIS HANDS |
+| 8 | frame time, 3 plates, slider moving | under 35.7 ms (28 fps) on the phone | test machine (software graphics): median 134.4 ms, worst 136.2 ms; phone reads its own in the guide | NEEDS HIS HANDS |
 | 9 | back to screen | the same picture as before | diff 0.00 | PASS |
 | 10 | blend dial: tap a neighbour | that blend is chosen and moves to the middle | colour dodge | PASS |
 | 11 | blend dial: swipe right | turns back towards the darker blends | screen | PASS |
@@ -52,33 +52,75 @@
 | 48 | mask on an effect | the effect shows only inside the oval | mask/effect, moved 4.9 | PASS |
 | 49 | effects in the saved file | the full-size render carries the effects | mean red 43.3 with / without 41.7 | PASS |
 | 50 | the saved file matches the screen | same picture, same way up, effects and masks where they were | mean difference 0.95 (turned over it would be 39.1) | PASS |
-| 51 | draw time with glow + zoom blur | his phone: 28 fps or more, read in the guide | test machine (software graphics) 853 ms | NEEDS HIS HANDS |
+| 51 | draw time with glow + zoom blur | his phone: 28 fps or more, read in the guide | test machine (software graphics) 844 ms | NEEDS HIS HANDS |
 | 52 | every word whole, every hint inside the beam | no word cut off, no hint past the beam edges | layers #0, effects #0, mask #0, save #0 | PASS |
 | 53 | X tap (photo loaded) | closes the beam; the photo does not change | 0 rows left, photo diff 0.00 | PASS |
 | 54 | the four sections around the X | each opens its section, its word lit | adjust: adjust/adjust, looks: looks/looks, effects: effects/effects, layers: layers/layers | PASS |
 | 55 | swipe the deck down, then up from the X | down: the deck, its glass and its light go back into the X, nothing over the photo; up: it comes back | down closed/0 controls, up layers | PASS |
 | 56 | the deck holds every control | nothing above the deck: the rest of the photo stays clear | 0 above the deck | PASS |
 | 57 | the deck is light only | drawn as screen over the photo: it can add light, never dim | screen | PASS |
-| 58 | photo never dimmed | photo pixels identical with tools open and closed | diff 0.000 (canvas at 14,121,374,665) | PASS |
-| 59 | save | opens save in the beam, post guide on the photo | 1 guide, readout "1206 × 1508 · jpeg" | PASS |
-| 60 | story / original | story 9:16, original the photo's own ratio, no guide on original | story "1206 × 2144 · jpeg", original "1206 × 2144 · jpeg", guide 0 | PASS |
-| 61 | drag the frame guide | moves where the post frame sits | y 0.148 -> 0.239 (x 0.000 -> 0.000) | PASS |
-| 62 | change the ratio while a save is being made | refused until the file is made | ratio stayed post | PASS |
-| 63 | save: camera roll | a JPEG 1206 x 1508 with the stack in it | file 1206 x 1508, 38 KB | PASS |
-| 64 | save: instagram | a JPEG 1080 x 1350 with the stack in it | file 1080 x 1350, 30 KB | PASS |
-| 65 | share sheet | opens the iPhone share sheet (Save Image, Instagram) | the test browser has no share sheet; it downloads instead | NEEDS HIS HANDS |
-| 66 | hold X | opens the guide at its page list | guide true, 16 pages | PASS |
-| 67 | a guide page | what it is, how to use it, why it is here | zoom blur: what it is / how to use it / why it is here | PASS |
-| 68 | next page | the next part | motion blur | PASS |
-| 69 | notes | kept on the phone | stored "test note" | PASS |
-| 70 | copy notes | notes on the clipboard | clipboard "test note" | PASS |
-| 71 | close guide | back to the bench |  | PASS |
-| 72 | guide (top of the screen) | opens the guide too | guide true | PASS |
-| 73 | back (save open) | closes the beam | mode closed | PASS |
-| 74 | back twice (all closed) | start over?, then an empty bench | "start over?", 0 plates, empty true | PASS |
-| 75 | all 17 blends (two colour photos) | each draws its own picture | all distinct | PASS |
-| 76 | save past the canvas limit (24 MP) | full size through the bundled encoder | 6000 x 4000 in 2.4 s on the test machine | PASS |
-| 77 | phone turned sideways | asks to turn it upright | note shown true | PASS |
-| 78 | page errors | zero | none | PASS |
+| 58 | photo never dimmed | photo pixels identical with tools open and closed | diff 0.000 (canvas at 14,86,374,665) | PASS |
+| 59 | H · X · A | a faint H and A either side of the X, in the gaps with room, never lit, not a control | HA, room H 20/19 px, A 19/16 px, touch none/none | PASS |
+| 60 | save | opens save in the beam, post guide on the photo | 1 guide, readout "1206 × 1508 · jpeg" | PASS |
+| 61 | story / original | story 9:16, original the photo's own ratio, no guide on original | story "1206 × 2144 · jpeg", original "1206 × 2144 · jpeg", guide 0 | PASS |
+| 62 | drag the frame guide | moves where the post frame sits | y 0.148 -> 0.239 (x 0.000 -> 0.000) | PASS |
+| 63 | change the ratio while a save is being made | refused until the file is made | ratio stayed post | PASS |
+| 64 | save: camera roll | a JPEG 1206 x 1508 with the stack in it | file 1206 x 1508, 38 KB | PASS |
+| 65 | save: instagram | a JPEG 1080 x 1350 with the stack in it | file 1080 x 1350, 30 KB | PASS |
+| 66 | share sheet | opens the iPhone share sheet (Save Image, Instagram) | the test browser has no share sheet; it downloads instead | NEEDS HIS HANDS |
+| 67 | adjust | opens on a row of light · colour · detail · frame, light lit, its dial under it | light · colour · detail · frame (lit light) | PASS |
+| 68 | blend hints and adjust hints apart | colour and saturation keep their blend hints in layers; adjust has its own | takes this layer's colour | takes how vivid this layer is | more or less colour everywhere | PASS |
+| 69 | every adjust slider (light, colour, detail) | each changes the picture, live, nothing to apply | exposure 100.0%, contrast 90.3%, highlights 3.3%, shadows 86.8%, whites 0.4%, blacks 72.1%, warmth 90.1%, tint 83.7%, saturation 88.2%, clarity 75.1%, texture 45.0%, dehaze 77.6%, noise 64.0% | PASS |
+| 70 | a dot on what was changed | every option moved wears a dot on the dial | 6 dotted on light (6 moved) | PASS |
+| 71 | reset | puts the option in use back | exposure 2.7 -> 0 | PASS |
+| 72 | hold to compare | the picture without adjust while held, back when let go | held vs no adjust 0.00, released matches true | PASS |
+| 73 | grading: shadows / midtones / highlights, colour, how much | each tone takes its own colour; both sliders change the picture | shadows: amount 32.1%, colour 44.8%; midtones: amount 72.2%, colour 61.0%; highlights: amount 0.9%, colour 0.3% | PASS |
+| 74 | reset all | asks once more, then puts light, colour and detail back | asked 1, idle true, picture vs start 0.00 | PASS |
+| 75 | dodge & burn: the photo above the deck | the whole photo stands above the deck, every corner reachable | photo bottom 568, deck top 580 | PASS |
+| 76 | dodge: paint on the photo | paints light on where the finger goes; the dashed ring is the brush | there 89.9 -> 112.7, ring shown 1 | PASS |
+| 77 | burn | paints light off where the finger goes | there 38.6 -> 32.0 | PASS |
+| 78 | erase | rubs out what was painted | there 112.7 -> 97.8 (unpainted 89.9) | PASS |
+| 79 | size / strength | switch what the slider moves | strength 30 % -> strength 90 %; size 64 px -> size 38 px | PASS |
+| 80 | clear | asks once more, then every stroke is gone | no strokes true, picture vs unpainted 0.00 | PASS |
+| 81 | frame | the whole photo above the deck, the crop dashed on it with a thirds grid | photo bottom 568 / deck 580, crop lines 1, shape 0.562 vs 0.563 | PASS |
+| 82 | crop shape: 1:1 | the crop becomes square | 1206 × 1206 | PASS |
+| 83 | crop shape: free / original / 4:5 / 9:16 | each sets its shape (free and original start as the photo) | free 0.563, original 0.563, 4:5 0.800, 9:16 0.563 | PASS |
+| 84 | drag a crop corner, then its middle | the corner sizes the crop from the opposite corner; the middle moves it | w 1.00 -> 0.86, x 0.137 -> 0.069 | PASS |
+| 85 | straighten | levels the photo; the crop zooms in so no black corner shows | angle 10.8°, crop holds only picture true, crop width 0.760, 76% of pixels moved | PASS |
+| 86 | straighten back to level | the crop grows back to the whole photo | angle 0°, crop 1.000 × 1.000 | PASS |
+| 87 | rotate ↻ | a quarter turn: the photo stands on its side | shape 0.563 -> 1.778, turn 1 | PASS |
+| 88 | flip a levelled photo | the mirror keeps it level: the level turns the other way | 10.8° -> -10.8° | PASS |
+| 89 | flip ⇋ | mirrors it left to right | mirrored true, 78% of pixels moved | PASS |
+| 90 | leave the frame | the crop is what shows | shown 1.778, crop 1.778 | PASS |
+| 91 | the saved file matches the screen (frame + adjust) | cropped, levelled, turned, mirrored and adjusted the same, same way up | mean difference 0.72 (turned over 42.3) | PASS |
+| 92 | save after framing | the save starts from the framed picture (its post / story guide sits on the crop) | post 734 × 917 from a 1630 × 917 crop | PASS |
+| 93 | reset frame | asks once more, then the photo as it came | as it came true | PASS |
+| 94 | adjust reads whole | every word whole, every hint inside the beam, every control inside the deck, in every adjust state | 20 states clean | PASS |
+| 95 | looks | a pick for every look (your photo with it), + save yours at the end | neon, film, silver, dusk, mono, THEE, + save yours; 6 distinct previews | PASS |
+| 96 | tap a look | tried on the picture; apply and cancel right there | picture moved 23.1; apply neon · cancel | PASS |
+| 97 | strength | turns the look down to nothing and back up | 0 % vs before 0.00, 100 % vs before 22.9 | PASS |
+| 98 | tap another look | the trial swaps to it | apply mono, picture moved 48.2 | PASS |
+| 99 | cancel | everything back exactly as it was | picture same true, settings same true | PASS |
+| 100 | leave while trying | the look is thrown away | trial null, picture same true | PASS |
+| 101 | apply | keeps the look: its adjust and its effects | effects rgbsplit, contrast 12, trial null | PASS |
+| 102 | + save yours | what you have now becomes a look of your own, first on the strip, kept on this phone | yours 1 (kept), first pick yours 1, "saved as yours 1" | PASS |
+| 103 | rename one of yours | names it | mine | PASS |
+| 104 | yours stay on this phone | saved in this browser, read back when HXA opens | stored: mine | PASS |
+| 105 | hold one of yours: remove | hold shows rename and remove; remove asks once more | rename · remove; 0 left | PASS |
+| 106 | looks reads whole | every word whole, every hint inside, every control inside the deck | 3 states clean | PASS |
+| 107 | a wide photo (16:9) | sits in the middle of the room, whole, with the deck clear of it (or nearly) | layers 0% under the deck, effects 0% under the deck, adjust 0% under the deck, looks 0% under the deck | PASS |
+| 108 | hold X | opens the guide at its page list | guide true, 22 pages | PASS |
+| 109 | a guide page | what it is, how to use it, why it is here | zoom blur: what it is / how to use it / why it is here | PASS |
+| 110 | next page | the next part | motion blur | PASS |
+| 111 | notes | kept on the phone | stored "test note" | PASS |
+| 112 | copy notes | notes on the clipboard | clipboard "test note" | PASS |
+| 113 | close guide | back to the bench |  | PASS |
+| 114 | guide (top of the screen) | opens the guide too | guide true | PASS |
+| 115 | back (save open) | closes the beam | mode closed | PASS |
+| 116 | back twice (all closed) | start over?, then an empty bench | "start over?", 0 plates, empty true | PASS |
+| 117 | all 17 blends (two colour photos) | each draws its own picture | all distinct | PASS |
+| 118 | save past the canvas limit (24 MP) | full size through the bundled encoder | 6000 x 4000 in 2.2 s on the test machine | PASS |
+| 119 | phone turned sideways | asks to turn it upright | note shown true | PASS |
+| 120 | page errors | zero | none | PASS |
 
-Totals: 74 PASS · 0 FAIL · 4 NEEDS HIS HANDS
+Totals: 116 PASS · 0 FAIL · 4 NEEDS HIS HANDS

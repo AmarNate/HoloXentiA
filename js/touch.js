@@ -3,7 +3,10 @@
  *   1. the overlay on the photo: the mask (thin dashed lines only), the zoom blur's centre, the post/story frame guide
  *   2. hands on the photo: drag moves what is selected (a layer, a mask, the zoom centre, the save frame),
  *      pinch scales a layer
+ *   3. (α0.3) the crop while framing: dashed, a thirds grid, four corners to drag; dodge & burn painted by finger
  * Nothing drawn here ever covers or dims the photo: lines only.
+ * The photo's own things (masks, the zoom centre, layers, strokes) live in stack units; the frame maps them to
+ * the screen and back (HXA.Frame), so they stay put through a crop, a level, a turn or a mirror.
  */
 window.HXA = window.HXA || {};
 
@@ -24,8 +27,51 @@ window.HXA = window.HXA || {};
     if (!P.state.plates.length) return;
     if (mode === 'mask') shutterLines(svg, p);
     if (mode === 'save') cropGuide(svg, p);
+    if (HXA.Frame.framing()) frameLines(svg, p);
+    if (ring) brushRing(svg, ring);
     const z = zoomSelected();
     if (mode === 'effects' && z) centreRing(svg, p, z.centre);
+  }
+
+  // a stack point on the screen (stage units)
+  function onScreen(p, x, y) {
+    const [u, v] = HXA.Frame.toShown(x, y, HXA.Frame.framing());
+    return [p.x + u * p.w, p.y + v * p.h];
+  }
+
+  // stage units per photo pixel on what is shown
+  const perPixel = p => p.w / HXA.Frame.size(HXA.Frame.framing()).w;
+
+  // the crop while framing: dashed, a thirds grid in the beam's light, a lit corner to hold at each corner
+  function frameLines(svg, p) {
+    const c = P.state.frame.crop,
+      x = p.x + c.x * p.w,
+      y = p.y + c.y * p.h,
+      w = c.w * p.w,
+      h = c.h * p.h,
+      L = Math.min(16, w / 3, h / 3);
+    let g = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--core)" stroke-width="1" stroke-dasharray="5 4"/>`;
+    for (let i = 1; i < 3; i++)
+      g += `<path d="M${x + (w * i) / 3} ${y}V${y + h}M${x} ${y + (h * i) / 3}H${x + w}" stroke="rgb(var(--beam))" stroke-width="0.6" stroke-opacity="0.55"/>`;
+    [
+      [x, y, 1, 1],
+      [x + w, y, -1, 1],
+      [x, y + h, 1, -1],
+      [x + w, y + h, -1, -1]
+    ].forEach(
+      ([cx, cy, sx, sy]) =>
+        (g += `<path d="M${cx} ${cy + sy * L}L${cx} ${cy}L${cx + sx * L} ${cy}" fill="none" stroke="var(--core)" stroke-width="2.5" stroke-linecap="round"/>`)
+    );
+    svg.innerHTML += `<g class="cropLines" style="filter: drop-shadow(0 0 3px rgba(var(--beam),0.9))">${g}</g>`;
+  }
+
+  // the brush: a dashed ring the size of the stroke, where the finger is
+  let ring = null;
+  function brushRing(svg, r) {
+    svg.innerHTML +=
+      `<g class="brushRing" style="filter: drop-shadow(0 0 2px rgba(var(--beam),0.9))">` +
+      `<circle cx="${r.x}" cy="${r.y}" r="${r.r}" fill="none" stroke="var(--core)" stroke-width="1.2" stroke-dasharray="3 3"/>` +
+      `<circle cx="${r.x}" cy="${r.y}" r="1.6" fill="var(--core)"/></g>`;
   }
 
   function zoomSelected() {
@@ -35,8 +81,7 @@ window.HXA = window.HXA || {};
 
   // the zoom blur's centre: a ring with a cross, drag it on the photo
   function centreRing(svg, p, c) {
-    const x = p.x + c.x * p.w,
-      y = p.y + c.y * p.h;
+    const [x, y] = onScreen(p, c.x, c.y);
     svg.innerHTML +=
       `<g style="filter: drop-shadow(0 0 2px rgba(var(--beam),0.9))">` +
       `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--core)" stroke-width="1.2"/>` +
@@ -44,16 +89,18 @@ window.HXA = window.HXA || {};
   }
 
   function shutterLines(svg, p) {
-    const s = HXA.App.maskOwner().mask;
-    const cx = p.x + s.cx * p.w,
-      cy = p.y + s.cy * p.h;
-    const rx = (s.size * Math.min(p.w, p.h)) / 2,
+    const s = HXA.App.maskOwner().mask,
+      b = P.state.plates[0],
+      k = perPixel(p),
+      [cx, cy] = onScreen(p, s.cx, s.cy),
+      turn = HXA.Frame.screenAngle();
+    const rx = ((s.size * Math.min(b.W, b.H)) / 2) * k,
       ry = rx * DB.shutter.aspect;
-    const f = (s.feather * Math.min(p.w, p.h)) / 1080,
+    const f = ((s.feather * Math.min(b.W, b.H)) / 1080) * k,
       inner = Math.max(0, 1 - f / rx),
       outer = 1 + f / rx;
     svg.innerHTML =
-      `<g style="filter: drop-shadow(0 0 2px rgba(var(--beam),0.9))">` +
+      `<g style="filter: drop-shadow(0 0 2px rgba(var(--beam),0.9))" transform="rotate(${turn} ${cx} ${cy})">` +
       `<ellipse cx="${cx}" cy="${cy}" rx="${rx * inner}" ry="${ry * inner}" fill="none" stroke="var(--core)" stroke-width="1" stroke-dasharray="3 3"/>` +
       `<ellipse cx="${cx}" cy="${cy}" rx="${rx * outer}" ry="${ry * outer}" fill="none" stroke="var(--core)" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="1 4"/>` +
       `<circle cx="${cx}" cy="${cy}" r="5" fill="none" stroke="var(--core)" stroke-width="1.2"/></g>`;
@@ -91,11 +138,64 @@ window.HXA = window.HXA || {};
     };
   }
 
+  // where a finger is on what is shown, 0..1 across the photo on screen
+  function shownAt(e) {
+    const k = Li.L.s,
+      p = Li.L.plate;
+    return [(e.clientX / k - p.x) / p.w, (e.clientY / k - p.y) / p.h];
+  }
+
+  const painting = () => HXA.Frame.above() && !HXA.Frame.framing();
+
+  // the crop part under a finger while framing: a corner (within reach of a fingertip), the middle, or nothing
+  function cropGrab(u, v) {
+    const c = P.state.frame.crop,
+      p = Li.L.plate,
+      reach = 26;
+    const corners = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1]
+    ];
+    for (const [sx, sy] of corners) {
+      const dx = (u - (c.x + sx * c.w)) * p.w,
+        dy = (v - (c.y + sy * c.h)) * p.h;
+      if (Math.hypot(dx, dy) < reach) return { corner: [sx, sy] };
+    }
+    if (u > c.x && u < c.x + c.w && v > c.y && v < c.y + c.h) return { move: true };
+    return null;
+  }
+
+  // dodge & burn: a stroke from the last point to this one, in stack units; the brush's size is on screen
+  let lastPaint = null;
+  function paint(e, first) {
+    const b = P.state.brush,
+      p = Li.L.plate,
+      base = P.state.plates[0],
+      [u, v] = shownAt(e),
+      [x, y] = HXA.Frame.toStack(u, v, false),
+      r = ((b.size / 2) * HXA.Frame.size(false).w) / p.w / Math.min(base.W, base.H),
+      a = (b.strength / 100) * 0.12;
+    if (first || !lastPaint) HXA.Adjust.dab(b.mode, x, y, r, a);
+    else HXA.Adjust.stroke(b.mode, lastPaint[0], lastPaint[1], x, y, r, a);
+    lastPaint = [x, y];
+    ring = { x: p.x + u * p.w, y: p.y + v * p.h, r: b.size / 2 };
+    drawOver(P.state.mode);
+    HXA.Compositor.request();
+  }
+
   function down(e) {
     if (!P.state.plates.length) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     start = snapshot();
+    if (P.state.mode !== 'adjust') return;
+    if (HXA.Frame.framing()) {
+      const [u, v] = shownAt(e);
+      start.grab = pts.size === 1 ? cropGrab(u, v) : null;
+      start.cropAt = { ...P.state.frame.crop };
+    } else if (painting() && pts.size === 1) paint(e, true);
   }
 
   function moved(e) {
@@ -109,8 +209,15 @@ window.HXA = window.HXA || {};
       ph = Li.L.plate.h * k;
     const a = start.pts[0],
       now = [...pts.values()][0];
-    const dx = (now.x - a.x) / pw,
-      dy = (now.y - a.y) / ph;
+    const du = (now.x - a.x) / pw,
+      dv = (now.y - a.y) / ph,
+      whole = HXA.Frame.framing(),
+      [dx, dy] = HXA.Frame.deltaToStack(du, dv, whole); // the photo's own units, through any crop or turn
+    if (mode === 'adjust') {
+      if (whole && start.grab) moveCrop(start, du, dv);
+      else if (painting() && pts.size === 1) return paint(e, false);
+      return;
+    }
     if (mode === 'mask' && start.shutter) {
       const m = HXA.App.maskOwner().mask;
       m.cx = clamp(start.shutter.cx + dx, 0, 1);
@@ -122,8 +229,8 @@ window.HXA = window.HXA || {};
     } else if (mode === 'save' && !HXA.App.isBusy()) {
       // the frame's centre stays where the whole frame fits, so dragging back never meets a dead zone
       const r = HXA.Export.cropRect();
-      st.crop.x = clamp(start.crop.x + dx, r.w / 2, 1 - r.w / 2);
-      st.crop.y = clamp(start.crop.y + dy, r.h / 2, 1 - r.h / 2);
+      st.crop.x = clamp(start.crop.x + du, r.w / 2, 1 - r.w / 2);
+      st.crop.y = clamp(start.crop.y + dv, r.h / 2, 1 - r.h / 2);
       HXA.Export.clear();
     } else if (mode === 'layers' && st.sel > 0) {
       if (pts.size > 1 && start.pts.length > 1) plate.scale = clamp((start.scale * spread()) / spread(start.pts), 0.2, 6);
@@ -135,6 +242,34 @@ window.HXA = window.HXA || {};
     HXA.App.changed(mode === 'save' ? 'crop' : 'picture');
   }
 
+  // the crop under his hands: a corner drag sizes it from the opposite corner (holding the shape if one is
+  // chosen), a drag in the middle moves it; a crop that would show black or get too small is not taken
+  function moveCrop(st0, du, dv) {
+    const c0 = st0.cropAt,
+      g = st0.grab;
+    let c;
+    if (g.move) c = { ...c0, x: c0.x + du, y: c0.y + dv };
+    else {
+      const [sx, sy] = g.corner;
+      let w = c0.w + (sx ? du : -du),
+        h = c0.h + (sy ? dv : -dv);
+      const want = HXA.Frame.want(P.state.frame.ratio);
+      if (want) {
+        const { VW, VH } = HXA.Frame.view(),
+          ar = (want * VH) / VW; // the shape in frame units (width over height)
+        if (Math.abs(w - c0.w) * VW >= Math.abs(h - c0.h) * VH) h = w / ar;
+        else w = h * ar;
+      }
+      c = { x: sx ? c0.x : c0.x + c0.w - w, y: sy ? c0.y : c0.y + c0.h - h, w, h };
+    }
+    if (!HXA.Frame.tryCrop(c) && g.move) {
+      // a move that runs into the edge slides along it instead of stopping dead
+      if (!HXA.Frame.tryCrop({ ...c0, x: c.x, y: c0.y })) HXA.Frame.tryCrop({ ...c0, x: c0.x, y: c.y });
+    }
+    HXA.Export.clear();
+    HXA.App.changed('crop');
+  }
+
   function spread(list) {
     const v = list || [...pts.values()];
     return Math.max(1, Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y));
@@ -143,6 +278,11 @@ window.HXA = window.HXA || {};
   function up(e) {
     pts.delete(e.pointerId);
     start = pts.size ? snapshot() : null;
+    if (!pts.size && (ring || lastPaint)) {
+      ring = null;
+      lastPaint = null;
+      HXA.App.changed('rows'); // the dial's dot for dodge & burn, and the ring gone
+    }
   }
 
   function clamp(v, a, b) {

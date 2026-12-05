@@ -7,6 +7,8 @@
  *   4. the mask, on a layer or on an effect
  *   5. save: the ratio, the destination, make and share
  *   6. back and start over
+ *   7. adjust (α0.3): groups, options, live values, compare, dodge & burn, grading, the frame
+ *   8. looks (α0.3): the recipes, tried first; strength; apply / cancel; yours saved on this phone
  */
 window.HXA = window.HXA || {};
 
@@ -20,7 +22,10 @@ window.HXA = window.HXA || {};
     busy = false,
     lastSection = 'layers',
     shots = null, // the picks' previews, made when the effects open
-    homeShown = null; // whether the bench is showing a photo (the home scene draws when it is not)
+    lookShotsCache = null, // the looks' previews, made when the looks open
+    shape = '', // the photo's place on screen last laid out (framing, above the deck, its shape)
+    homeShown = null;
+  const YOURS = 'hxa.yours'; // whether the bench is showing a photo (the home scene draws when it is not)
   // which section's word is lit for each mode
   const SECTION = { layers: 'layers', effects: 'effects', save: null, adjust: 'adjust', looks: 'looks' };
 
@@ -41,6 +46,7 @@ window.HXA = window.HXA || {};
     $('pick').addEventListener('change', e => loadFiles(e.target.files, true));
     $('add').addEventListener('change', e => loadFiles(e.target.files, false));
     HXA.Touch.init();
+    loadYours();
     raiseBySwipe();
     window.addEventListener('resize', () => changed('layout'));
     $('plate').addEventListener('webglcontextlost', e => e.preventDefault());
@@ -112,6 +118,16 @@ window.HXA = window.HXA || {};
       sizeCanvas();
       homeShown = null;
     }
+    // the photo moves when framing starts or ends, when a tool stands it above the deck, or when the crop's shape
+    // changes: then it is laid out again (and its canvas sized to it)
+    const F = HXA.Frame,
+      now = st.plates.length ? [F.framing(), F.above(), st.mode === 'adjust' ? 'a' : st.mode, F.aspect(F.framing()).toFixed(4)].join() : '';
+    if (now !== shape && what !== 'layout' && st.plates.length) {
+      Li.layout();
+      sizeCanvas();
+      HXA.Compositor.request(); // a resized canvas is blank until drawn
+    }
+    shape = now;
     Li.applyColour();
     Li.setDeck(st.mode);
     HXA.Beam.build(st.mode);
@@ -143,6 +159,15 @@ window.HXA = window.HXA || {};
     x.style.top = L.xY - 22 + 'px';
     x.innerHTML = Li.xGlyph(B);
     x.classList.toggle('idle', st.mode === 'closed');
+    // H · X · A: the two marks sit in the gaps between the X and the section words beside it
+    [
+      ['markH', -35],
+      ['markA', 35]
+    ].forEach(([id, dx]) => {
+      const m = $(id);
+      m.style.left = L.xC + dx + 'px';
+      m.style.top = L.xY - 22 + 'px';
+    });
     const sec = sectionOf(st.mode);
     DB.sections.forEach(([id, sx]) => {
       const b = $('sec-' + id);
@@ -177,12 +202,17 @@ window.HXA = window.HXA || {};
     if (!st.plates.length) return;
     // a trial is kept only by apply: leaving its section throws it away (his ruling, 5 Dec 2026)
     if (st.trial && !(st.trial.kind === 'effect' && m === 'effects') && !(st.trial.kind === 'mask' && m === 'mask')) dropTrial();
+    const lookDropped = !!st.look && m !== 'looks';
+    if (lookDropped) dropLook();
+    if (m === 'looks' && was !== 'looks') lookShotsCache = null;
+    if (st.comparing) st.comparing = false;
     if (m !== 'save') HXA.Export.clear();
     if (SECTION[m]) lastSection = SECTION[m];
     if (m === 'effects' && was !== 'effects') shots = null;
     st.mode = m;
     backArmed = 0;
-    changed(m === 'mask' || was === 'mask' || m === 'effects' || was === 'effects' ? 'picture' : 'rows');
+    const redraw = lookDropped || [m, was].some(x => x === 'mask' || x === 'effects' || x === 'adjust');
+    changed(redraw ? 'picture' : 'rows');
     if (was === 'closed' && m !== 'closed') bloom();
   }
 
@@ -209,6 +239,7 @@ window.HXA = window.HXA || {};
     const files = [...(list || [])];
     if (!files.length) return;
     note('loading');
+    if (!P.state.plates.length) freshPicture();
     try {
       for (const f of files) {
         if (P.state.plates.length >= DB.limits.plates) {
@@ -253,6 +284,7 @@ window.HXA = window.HXA || {};
   }
 
   function plateAction(i, a) {
+    const base = P.state.plates[0];
     if (a === 'up') P.movePlate(i, 1);
     else if (a === 'down') P.movePlate(i, -1);
     else if (a === 'hide' || a === 'show') P.state.plates[i].hidden = a === 'hide';
@@ -262,6 +294,12 @@ window.HXA = window.HXA || {};
         startOver();
         return;
       }
+    }
+    // a new photo at the bottom: the frame and the strokes belonged to the old one, so they start again
+    if (P.state.plates.length && P.state.plates[0] !== base) {
+      P.state.frame = P.freshFrame();
+      HXA.Adjust.forgetStrokes();
+      lookShotsCache = null;
     }
     HXA.Beam.clearActions();
     changed(a === 'hide' || a === 'show' ? 'picture' : 'layout');
@@ -542,6 +580,7 @@ window.HXA = window.HXA || {};
   function startOver() {
     while (P.state.plates.length) P.removePlate(P.state.plates.length - 1);
     Object.assign(P.state, { sel: 0, effects: [], fxSel: 0, trial: null, mode: 'closed', colour: null, crop: { x: 0.5, y: 0.5 } });
+    freshPicture();
     lastSection = 'layers';
     backArmed = 0;
     HXA.Export.clear();
@@ -551,6 +590,340 @@ window.HXA = window.HXA || {};
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     changed('layout');
+  }
+
+  // a new photo starts clean: adjust, the frame, the strokes, no look being tried (yours stay)
+  function freshPicture() {
+    const st = P.state;
+    st.adj = P.freshAdjust();
+    st.frame = P.freshFrame();
+    st.look = null;
+    st.comparing = false;
+    HXA.Adjust.forgetStrokes();
+    lookShotsCache = null;
+  }
+
+  // ── 7. adjust ───────────────────────────────────────────────────
+
+  const AD = DB.adjust;
+  const optionOf = id => {
+    for (const g of AD.groups) {
+      const q = AD[g].find(r => r[0] === id);
+      if (q) return q;
+    }
+    return null;
+  };
+
+  function setAdjGroup(g) {
+    P.state.adjGroup = g;
+    P.state.comparing = false;
+    changed('picture');
+  }
+
+  function setAdjParam(id) {
+    P.state.comparing = false;
+    P.state.adjParam[P.state.adjGroup] = id;
+    changed('picture');
+  }
+
+  // whether an option is away from where it started (it wears a dot on the dial)
+  function adjChanged(id) {
+    const st = P.state,
+      f = st.frame;
+    if (id === 'dodge') return HXA.Adjust.painted();
+    if (id === 'grading') return AD.tones.some(t => st.adj.grade[t].a > 0);
+    if (id === 'crop') return f.crop.x !== 0 || f.crop.y !== 0 || f.crop.w !== 1 || f.crop.h !== 1;
+    if (id === 'straighten') return f.angle !== 0;
+    if (id === 'rotate') return f.rot !== 0;
+    if (id === 'flip') return f.flip;
+    const q = optionOf(id);
+    return !!q && st.adj[id] !== q[3];
+  }
+
+  // the slider moves one option, live; the value line follows without rebuilding the deck
+  function setAdjValue(k, v) {
+    const q = optionOf(k);
+    v = q[4] === 'ev' ? Math.round(v * 20) / 20 : Math.round(v);
+    P.state.adj[k] = Math.abs(v) < 1e-9 ? 0 : v;
+    const line = $('valueLine');
+    if (line) line.textContent = HXA.Beam.adjShown(P.state.adj[k], q[4]);
+    HXA.Compositor.request();
+  }
+
+  function resetAdj(k) {
+    P.state.comparing = false;
+    P.state.adj[k] = optionOf(k)[3];
+    changed('picture');
+  }
+
+  function resetAdjAll() {
+    const st = P.state;
+    st.adj = P.freshAdjust();
+    changed('picture');
+  }
+
+  // hold to compare: the picture without adjust (and without the strokes) while held
+  function compare(held) {
+    P.state.comparing = !!held;
+    HXA.Compositor.request();
+  }
+
+  // grading: k is 'h' (the colour, 0..360) or 'a' (how much, 0..100) of the tone in use
+  function setGrade(k, v) {
+    const st = P.state,
+      t = st.tone,
+      gr = st.adj.grade[t];
+    gr[k] = Math.round(v);
+    const line = $('valueLine');
+    if (line) line.textContent = t + ' · ' + HXA.Beam.hueName(gr.h).split(' · ')[0] + ' · ' + gr.a + ' %';
+    HXA.Compositor.request();
+  }
+
+  function setTone(t) {
+    P.state.tone = t;
+    changed('rows');
+  }
+
+  // dodge & burn
+  function setBrushMode(m) {
+    P.state.brush.mode = m;
+    changed('rows');
+  }
+
+  function setBrushParam(k) {
+    P.state.brush.param = k;
+    changed('rows');
+  }
+
+  function setBrushValue(v) {
+    const b = P.state.brush;
+    b[b.param] = Math.round(v);
+    const line = $('valueLine');
+    if (line) line.textContent = b.param === 'size' ? 'size ' + b.size + ' px' : 'strength ' + b.strength + ' %';
+  }
+
+  function clearStrokes() {
+    HXA.Adjust.clearStrokes();
+    changed('picture');
+  }
+
+  // the frame
+  function setFrameRatio(r) {
+    HXA.Frame.setRatio(r);
+    HXA.Export.clear();
+    changed('crop');
+  }
+
+  function setStraighten(deg) {
+    HXA.Frame.setAngle(Math.round(deg * 10) / 10);
+    const line = $('valueLine');
+    if (line) line.textContent = HXA.Beam.adjShown(P.state.frame.angle, 'deg');
+    HXA.Touch.drawOver(P.state.mode);
+    HXA.Compositor.request();
+  }
+
+  function turnFrame() {
+    HXA.Frame.turn();
+    changed('picture');
+  }
+
+  function flipFrame() {
+    HXA.Frame.flip();
+    changed('picture');
+  }
+
+  function resetFrame() {
+    P.state.frame = P.freshFrame();
+    changed('picture');
+  }
+
+  // ── 8. looks ────────────────────────────────────────────────────
+
+  // every look on the strip: yours first (newest first), then the built-in ones
+  function lookList() {
+    const st = P.state;
+    return st.yours
+      .map(y => ({ name: y.name, yours: true, recipe: y.recipe }))
+      .concat(DB.looks.map(([name, r]) => ({ name, yours: false, recipe: builtIn(r) })));
+  }
+
+  // a built-in look as a recipe: adjust values from the defaults, grading, effects with their options
+  function builtIn(r) {
+    const adj = P.freshAdjust();
+    Object.assign(adj, r.a);
+    r.g.forEach(([t, h, a]) => (adj.grade[t] = { h, a }));
+    const effects = r.fx.map(([id, v]) => {
+      const e = makeEffect(id);
+      Object.assign(e.v, v);
+      return e;
+    });
+    return { adj, effects };
+  }
+
+  // a recipe at a strength (0..1): every adjust value and grading amount moves toward its default, each effect's
+  // own strength option toward nothing
+  function atStrength(rc, k) {
+    const zero = P.freshAdjust(),
+      adj = P.freshAdjust();
+    Object.keys(zero).forEach(key => {
+      if (key !== 'grade') adj[key] = zero[key] + (rc.adj[key] - zero[key]) * k;
+    });
+    AD.tones.forEach(t => (adj.grade[t] = { h: rc.adj.grade[t].h, a: rc.adj.grade[t].a * k }));
+    const effects = rc.effects.map(e => {
+      const c = JSON.parse(JSON.stringify(e)),
+        sk = DB.strengthOf[c.id];
+      delete c.trial;
+      if (sk) c.v[sk] = e.v[sk] * k;
+      return c;
+    });
+    return { adj, effects };
+  }
+
+  function lookShots() {
+    if (lookShotsCache) return lookShotsCache;
+    const base = P.state.plates[0];
+    if (!base) return [];
+    const w = 108,
+      h = Math.max(1, Math.round((w * base.H) / base.W));
+    lookShotsCache = HXA.Compositor.lookPreviews(
+      lookList().map(L => L.recipe),
+      w,
+      h
+    );
+    return lookShotsCache;
+  }
+
+  function putRecipe(rc) {
+    const st = P.state;
+    st.adj = rc.adj;
+    st.effects = rc.effects;
+    st.fxSel = 0;
+    shots = null;
+  }
+
+  // a look tapped: tried on the picture at full strength; another look tapped swaps the trial
+  function tryLook(i) {
+    const st = P.state;
+    if (st.trial) dropTrial();
+    const before = st.look ? st.look.before : { adj: JSON.parse(JSON.stringify(st.adj)), effects: st.effects, fxSel: st.fxSel };
+    st.look = { at: i, strength: 1, before };
+    putRecipe(atStrength(lookList()[i].recipe, 1));
+    changed('picture');
+  }
+
+  function setLookStrength(k) {
+    const st = P.state;
+    if (!st.look) return;
+    st.look.strength = Math.round(k * 100) / 100;
+    putRecipe(atStrength(lookList()[st.look.at].recipe, st.look.strength));
+    const line = $('valueLine');
+    if (line) line.textContent = 'strength ' + Math.round(st.look.strength * 100) + ' %';
+    HXA.Compositor.request();
+  }
+
+  function applyLook() {
+    const st = P.state;
+    if (!st.look) return;
+    st.look = null;
+    lookShotsCache = null;
+    changed('picture');
+  }
+
+  // cancel, or leaving without apply: adjust and the effects go back exactly as they were
+  function dropLook() {
+    const st = P.state,
+      L = st.look;
+    if (!L) return;
+    st.look = null;
+    st.adj = L.before.adj;
+    st.effects = L.before.effects;
+    st.fxSel = L.before.fxSel;
+    shots = null;
+  }
+
+  function cancelLook() {
+    dropLook();
+    changed('picture');
+  }
+
+  // what he has now (adjust and the effects) kept as a look of his own, on this phone
+  function saveYours() {
+    const st = P.state;
+    if (st.yours.length >= DB.limits.yours) {
+      HXA.Beam.build('looks', DB.limits.yours + ' of yours for now');
+      Li.drawLight(true);
+      return;
+    }
+    // saving while a look is tried keeps it: what is saved is what is on the screen
+    if (st.look) st.look = null;
+    let n = 1;
+    while (st.yours.some(y => y.name === 'yours ' + n)) n++;
+    const effects = st.effects.map(e => {
+      const c = JSON.parse(JSON.stringify(e));
+      delete c.trial;
+      return c;
+    });
+    st.yours.unshift({ name: 'yours ' + n, recipe: { adj: JSON.parse(JSON.stringify(st.adj)), effects } });
+    keepYours();
+    lookShotsCache = null;
+    HXA.Beam.holdLook(0);
+    changed('picture');
+    HXA.Beam.build('looks', 'saved as yours ' + n);
+    Li.drawLight(true);
+  }
+
+  function renameYours(i) {
+    const y = P.state.yours[i];
+    if (!y) return;
+    const n = window.prompt('Name this look', y.name);
+    if (n && n.trim()) y.name = n.trim().slice(0, 12).toLowerCase();
+    keepYours();
+    HXA.Beam.holdLook(i);
+    changed('rows');
+  }
+
+  function removeYours(i) {
+    P.state.yours.splice(i, 1);
+    keepYours();
+    lookShotsCache = null;
+    HXA.Beam.clearActions();
+    changed('rows');
+  }
+
+  // yours live in this browser on this phone (nothing leaves it); a browser that refuses storage just forgets them
+  function keepYours() {
+    try {
+      localStorage.setItem(YOURS, JSON.stringify(P.state.yours));
+    } catch {
+      /* storage refused: yours last until the page closes */
+    }
+  }
+
+  function loadYours() {
+    try {
+      const v = JSON.parse(localStorage.getItem(YOURS) || '[]');
+      if (!Array.isArray(v)) return;
+      // a look saved by an older build is filled in with today's defaults, so every option has a value
+      P.state.yours = v
+        .filter(y => y && y.name && y.recipe && y.recipe.adj && Array.isArray(y.recipe.effects))
+        .map(y => {
+          const adj = Object.assign(P.freshAdjust(), y.recipe.adj, { grade: P.freshAdjust().grade });
+          AD.tones.forEach(t => {
+            const g = y.recipe.adj.grade && y.recipe.adj.grade[t];
+            if (g && isFinite(g.h) && isFinite(g.a)) adj.grade[t] = { h: g.h, a: g.a };
+          });
+          const effects = y.recipe.effects
+            .filter(e => e && DB.effects[e.id])
+            .slice(0, DB.limits.effects)
+            .map(e => {
+              const d = HXA.FX.make(e.id);
+              return Object.assign(d, e, { v: Object.assign(d.v, e.v), trial: undefined });
+            });
+          return { name: String(y.name).slice(0, 12), recipe: { adj, effects } };
+        });
+    } catch {
+      P.state.yours = [];
+    }
   }
 
   HXA.App = {
@@ -582,7 +955,34 @@ window.HXA = window.HXA || {};
     toggleInvert,
     removeShutter,
     setRatio,
-    saveTo
+    saveTo,
+    setAdjGroup,
+    setAdjParam,
+    adjChanged,
+    setAdjValue,
+    resetAdj,
+    resetAdjAll,
+    compare,
+    setGrade,
+    setTone,
+    setBrushMode,
+    setBrushParam,
+    setBrushValue,
+    clearStrokes,
+    setFrameRatio,
+    setStraighten,
+    turnFrame,
+    flipFrame,
+    resetFrame,
+    lookList,
+    lookShots,
+    tryLook,
+    setLookStrength,
+    applyLook,
+    cancelLook,
+    saveYours,
+    renameYours,
+    removeYours
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

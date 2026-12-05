@@ -5,7 +5,9 @@
  *   3. effects: the picks (every effect as a preview of your picture with it); its options; mask, hide, remove
  *   5. the mask: size and feather on the dial; back, invert and remove under it
  *   6. save: original / 4:5 post / 9:16 story; camera roll and instagram
- *   7. adjust and looks: say plainly they land in α0.3
+ *   7. adjust: light · colour · detail · frame on a row of its own, live sliders (no apply), dodge & burn, grading,
+ *      the frame's ratios and turns
+ *   8. looks: picks of whole recipes, tried first like an effect; + save yours; hold one of yours to rename or remove
  * Everything lives inside the deck, the hologram cast up from the X, measured down from its top edge.
  */
 window.HXA = window.HXA || {};
@@ -101,7 +103,8 @@ window.HXA = window.HXA || {};
 
   // the dial: a row of names on one strip, the chosen one lit in the middle, the rest fading into the beam's edges;
   // swipe to turn it (it settles on the nearest), or tap a name you can see; ids go in, the chosen id comes out
-  function dial(ids, selected, pick) {
+  function dial(ids, selected, pick, marked, nameOf) {
+    nameOf = nameOf || T.name;
     const y = Li.L.rowsTop + DB.rows.params,
       w = Math.min(Li.edgeX(1, y) - Li.edgeX(-1, y) - 16, 320),
       box = document.createElement('div'),
@@ -111,7 +114,8 @@ window.HXA = window.HXA || {};
     box.style.width = w + 'px';
     box.style.top = y - 15 + 'px'; // the dial's touch box starts at the deck's top edge, never on the photo
     strip.className = 'strip';
-    ids.forEach(id => strip.appendChild(word(T.name(id), id === selected, null, null, null)));
+    // an option he has changed wears a dot, so he can see at a glance what he touched
+    ids.forEach(id => strip.appendChild(word(nameOf(id) + (marked && marked.includes(id) ? ' •' : ''), id === selected, null, null, null)));
     box.appendChild(strip);
     root.appendChild(box);
     const kids = [...strip.children],
@@ -166,11 +170,15 @@ window.HXA = window.HXA || {};
   }
 
   // a straight-line slider; v and the change are 0..1
-  function slider(v, change, label) {
+  // o.centre: the fill runs from a tick in the middle (options that go both ways); o.hue: the track is the rainbow;
+  // o.row: which row it sits on; o.end: called when the finger lifts
+  function slider(v, change, label, o) {
+    o = o || {};
     const p = Li.L.plate,
-      y = Li.L.rowsTop + DB.rows.slider,
-      x0 = Math.max(p.x + 38, Li.edgeX(-1, y) + 14),
-      w = Math.min(p.x + p.w - 38, Li.edgeX(1, y) - 14) - x0,
+      y = Li.L.rowsTop + (o.row === undefined ? DB.rows.slider : o.row),
+      narrow = p.w < 160, // a very narrow photo (a thin crop): the slider takes the deck's width instead
+      x0 = narrow ? Li.edgeX(-1, y) + 14 : Math.max(p.x + 38, Li.edgeX(-1, y) + 14),
+      w = (narrow ? Li.edgeX(1, y) - 14 : Math.min(p.x + p.w - 38, Li.edgeX(1, y) - 14)) - x0,
       t = document.createElement('div');
     t.className = 'track';
     t.setAttribute('role', 'slider');
@@ -180,9 +188,17 @@ window.HXA = window.HXA || {};
     t.style.width = w + 'px';
     t.style.top = y - 15 + 'px';
     t.innerHTML = '<div class="dots"></div><div class="fill"></div><div class="knob"></div>';
+    if (o.centre) t.classList.add('centre');
+    if (o.hue) t.classList.add('hue');
+    const fill = t.querySelector('.fill'),
+      knob = t.querySelector('.knob');
     const set = val => {
-      t.querySelector('.fill').style.width = val * w + 'px';
-      t.querySelector('.knob').style.left = val * w + 'px';
+      const a = o.centre ? Math.min(val, 0.5) : 0,
+        b = o.centre ? Math.max(val, 0.5) : val;
+      fill.style.left = a * w + 'px';
+      fill.style.width = (b - a) * w + 'px';
+      knob.style.left = val * w + 'px';
+      if (o.hue) knob.style.setProperty('--hue', Math.round(val * 360));
     };
     set(v);
     const move = e => {
@@ -198,6 +214,7 @@ window.HXA = window.HXA || {};
     t.addEventListener('pointermove', e => {
       if (t.hasPointerCapture(e.pointerId)) move(e);
     });
+    if (o.end) t.addEventListener('pointerup', () => o.end());
     root.appendChild(t);
   }
 
@@ -206,7 +223,7 @@ window.HXA = window.HXA || {};
     v.className = 'value ' + (lit ? 'lit' : 'off');
     v.id = 'valueLine';
     v.textContent = text;
-    v.style.left = '101px';
+    v.style.left = '71px';
     v.style.top = Li.L.rowsTop + DB.rows.value - 2 + 'px';
     root.appendChild(v);
     return v;
@@ -231,7 +248,7 @@ window.HXA = window.HXA || {};
   function nameLine(p, i) {
     const b = word(p.name + ' · rename', true, null, () => HXA.App.rename(i), null, 'Rename ' + p.name);
     b.classList.add('value');
-    b.style.left = '101px';
+    b.style.left = '71px';
     b.style.top = Li.L.rowsTop + DB.rows.value - 8 + 'px';
     b.style.height = '28px';
     root.appendChild(b);
@@ -483,7 +500,7 @@ window.HXA = window.HXA || {};
       { text: 'invert', lit: m.invert, tap: () => HXA.App.toggleInvert(), label: 'Invert the mask' },
       { text: 'hold to compare', label: 'Hold to see the picture without the mask' }
     ]);
-    peek(state.lastChild);
+    peek(state.lastChild, held => HXA.App.peekMask(held));
     row(
       DB.rows.actions,
       [
@@ -496,9 +513,9 @@ window.HXA = window.HXA || {};
   }
 
   // while the finger is down the picture shows without the mask; let go and it is back
-  function peek(b) {
+  // held: on(true) while the finger is down, on(false) when it lifts
+  function peek(b, on) {
     b.disabled = false;
-    const on = held => HXA.App.peekMask(held);
     b.addEventListener('pointerdown', e => {
       b.setPointerCapture(e.pointerId);
       b.className = 'word lit';
@@ -510,6 +527,7 @@ window.HXA = window.HXA || {};
     };
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
+    b.addEventListener('lostpointercapture', up);
     b.addEventListener('contextmenu', e => e.preventDefault());
   }
 
@@ -538,11 +556,259 @@ window.HXA = window.HXA || {};
     );
   }
 
-  // ── 7. adjust and looks ─────────────────────────────────────────
+  // ── 7. adjust ───────────────────────────────────────────────────
 
-  function laterRows(section) {
-    value(section + ' · next drop', false);
-    hint(T.hint(section));
+  const A = DB.adjust;
+
+  // a value as he reads it: stops with a sign, plain numbers with a sign, degrees with one decimal
+  function adjShown(v, unit) {
+    if (unit === 'ev') return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+    if (unit === 'deg') return (Math.round(v * 10) / 10).toFixed(1) + '°';
+    const r = Math.round(v);
+    return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r);
+  }
+
+  // hold to compare: the picture without adjust while the finger is down
+  function compareItem(row) {
+    const b = row.querySelector('[data-compare]');
+    if (b) peek(b, held => HXA.App.compare(held));
+  }
+
+  function adjustRows() {
+    const st = P.state,
+      g = st.adjGroup,
+      prm = st.adjParam[g];
+    row(
+      -26,
+      A.groups.map(id => ({
+        text: T.adjName(id),
+        lit: id === g,
+        tap: () => HXA.App.setAdjGroup(id),
+        label: T.adjName(id) + ': ' + T.adjHint(id)
+      })),
+      'groups'
+    );
+    const ids = A[g].map(q => q[0]);
+    dial(
+      ids,
+      prm,
+      id => HXA.App.setAdjParam(id),
+      ids.filter(id => HXA.App.adjChanged(id)),
+      T.adjName
+    );
+    if (g === 'frame') return frameRows(prm);
+    if (prm === 'dodge') return dodgeRows();
+    if (prm === 'grading') return gradingRows();
+    const [k, min, max, , unit] = A[g].find(q => q[0] === prm),
+      v = st.adj[k];
+    slider((v - min) / (max - min), x => HXA.App.setAdjValue(k, min + x * (max - min)), T.adjName(k), {
+      centre: min < 0,
+      end: () => HXA.App.changed('rows')
+    });
+    value(adjShown(v, unit), true);
+    hint(T.adjHint(k));
+    // one row up from the bottom, where the deck is wider: three words with room round them
+    const acts = row(
+      DB.rows.list,
+      [
+        { text: 'reset', tap: () => HXA.App.resetAdj(k), label: 'Put ' + T.adjName(k) + ' back' },
+        { text: 'hold to compare', label: 'Hold to see the picture without adjust' },
+        sure('reset all', 'adjust-all', () => HXA.App.resetAdjAll(), 'Put light, colour and detail back')
+      ],
+      'actions'
+    );
+    acts.children[1].dataset.compare = '1';
+    compareItem(acts);
+  }
+
+  // dodge & burn: the slider moves the brush's size or strength; paint on the photo
+  function dodgeRows() {
+    const b = P.state.brush,
+      [min, max] = DB.brush[b.param];
+    slider((b[b.param] - min) / (max - min), x => HXA.App.setBrushValue(min + x * (max - min)), 'brush ' + b.param);
+    value(b.param === 'size' ? 'size ' + Math.round(b.size) + ' px' : 'strength ' + Math.round(b.strength) + ' %', true);
+    hint(T.hint('dodge.' + b.mode));
+    row(DB.rows.list, [
+      { text: 'dodge', lit: b.mode === 'dodge', tap: () => HXA.App.setBrushMode('dodge'), label: 'Paint light on' },
+      { text: 'burn', lit: b.mode === 'burn', tap: () => HXA.App.setBrushMode('burn'), label: 'Paint light off' },
+      { text: 'erase', lit: b.mode === 'erase', tap: () => HXA.App.setBrushMode('erase'), label: 'Rub out what you painted' },
+      sure('clear', 'strokes', () => HXA.App.clearStrokes(), 'Take every stroke away')
+    ]);
+    const acts = row(
+      DB.rows.actions,
+      [
+        { text: 'size', lit: b.param === 'size', tap: () => HXA.App.setBrushParam('size'), label: 'The slider sizes the brush' },
+        {
+          text: 'strength',
+          lit: b.param === 'strength',
+          tap: () => HXA.App.setBrushParam('strength'),
+          label: 'The slider sets how strong a stroke is'
+        },
+        { text: 'hold to compare', label: 'Hold to see the picture without adjust' }
+      ],
+      'actions'
+    );
+    acts.children[2].dataset.compare = '1';
+    compareItem(acts);
+  }
+
+  // grading: the tone on the bottom row, its colour on the rainbow, how much on the slider under the hint
+  function gradingRows() {
+    const st = P.state,
+      t = st.tone,
+      gr = st.adj.grade[t];
+    slider(gr.h / 360, x => HXA.App.setGrade('h', x * 360), t + ' colour', { hue: true, end: () => HXA.App.changed('rows') });
+    value(t + ' · ' + hueName(gr.h).split(' · ')[0] + ' · ' + Math.round(gr.a) + ' %', true);
+    hint(T.hint('grading.' + t));
+    slider(gr.a / 100, x => HXA.App.setGrade('a', x * 100), t + ' amount', { row: DB.rows.list, end: () => HXA.App.changed('rows') });
+    row(
+      DB.rows.actions,
+      A.tones.map(id => ({ text: id, lit: id === t, tap: () => HXA.App.setTone(id), label: 'Grade the ' + id })),
+      'actions'
+    );
+  }
+
+  // the frame: straighten on the slider; the crop's shape on the list row; the turns under it
+  function frameRows(prm) {
+    const f = P.state.frame;
+    if (prm === 'straighten') {
+      slider((f.angle + 45) / 90, x => HXA.App.setStraighten(-45 + x * 90), 'straighten', {
+        centre: true,
+        end: () => HXA.App.changed('rows')
+      });
+      value(adjShown(f.angle, 'deg'), true);
+    } else if (prm === 'crop') {
+      const sz = HXA.Frame.size(false);
+      value(Math.round(sz.w) + ' × ' + Math.round(sz.h), true);
+    } else if (prm === 'rotate') value(f.rot * 90 + '°', true);
+    else value(f.flip ? 'mirrored' : 'as taken', true);
+    hint(T.hint(prm));
+    row(
+      DB.rows.list,
+      Object.keys(A.ratios).map(r => ({ text: r, lit: r === f.ratio, tap: () => HXA.App.setFrameRatio(r), label: 'Crop shape ' + r }))
+    );
+    row(
+      DB.rows.actions,
+      [
+        { text: 'rotate ↻', tap: () => HXA.App.turnFrame(), label: 'Turn a quarter clockwise' },
+        { text: 'flip ⇋', tap: () => HXA.App.flipFrame(), label: 'Mirror left to right' },
+        sure('reset frame', 'frame', () => HXA.App.resetFrame(), 'Put the frame back as the photo came')
+      ],
+      'actions'
+    );
+  }
+
+  // ── 8. looks ────────────────────────────────────────────────────
+
+  function lookPick(L, shot, i) {
+    const st = P.state,
+      trial = st.look && st.look.at === i,
+      held = actionsFor === 200 + i,
+      b = document.createElement('button');
+    b.className = 'pick' + (trial ? ' trial sel' : '') + (held ? ' sel on' : '');
+    b.dataset.id = L.name;
+    const c = document.createElement('canvas');
+    if (shot) {
+      c.width = shot.width;
+      c.height = shot.height;
+      c.getContext('2d').putImageData(shot, 0, 0);
+    } else {
+      // + save yours: a dashed frame with a plus, drawn in the beam's light
+      c.width = c.height = 108;
+      const g = c.getContext('2d'),
+        col = 'rgb(' + (st.colour || P.lamps(DB.beamCool)).beam.join(',') + ')';
+      g.strokeStyle = col;
+      g.lineWidth = 3;
+      g.setLineDash([6, 6]);
+      g.strokeRect(8, 8, 92, 92);
+      g.setLineDash([]);
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(54, 34);
+      g.lineTo(54, 74);
+      g.moveTo(34, 54);
+      g.lineTo(74, 54);
+      g.stroke();
+    }
+    const name = document.createElement('span');
+    name.className = 'name ' + (trial || held ? 'lit' : 'off');
+    name.textContent = L.name;
+    b.append(c, name);
+    if (L.save) {
+      onPress(b, () => HXA.App.saveYours());
+      b.setAttribute('aria-label', 'Save what you have now as a look of your own');
+    } else {
+      onPress(
+        b,
+        () => {
+          if (actionsFor >= 200) actionsFor = -1;
+          if (!trial) HXA.App.tryLook(i);
+        },
+        L.yours
+          ? () => {
+              HXA.App.cancelLook();
+              actionsFor = 200 + i;
+              HXA.App.changed('rows');
+            }
+          : null
+      );
+      b.setAttribute(
+        'aria-label',
+        L.name + (trial ? ', trying it' : '') + ': ' + (L.yours ? 'one of yours, hold to rename or remove' : T.hint(L.name))
+      );
+    }
+    return b;
+  }
+
+  function looksRows(note) {
+    const st = P.state,
+      list = HXA.App.lookList(),
+      shots = HXA.App.lookShots(),
+      y = Li.L.deckTop + 8,
+      x0 = Li.edgeX(-1, y + 60) + 6,
+      x1 = Li.edgeX(1, y + 60) - 6,
+      strip = document.createElement('div');
+    strip.className = 'picks';
+    strip.style.left = x0 + 'px';
+    strip.style.width = x1 - x0 + 'px';
+    strip.style.top = y + 'px';
+    list.forEach((L, i) => strip.appendChild(lookPick(L, shots[i], i)));
+    strip.appendChild(lookPick({ name: '+ save yours', save: true }, null, -1));
+    root.appendChild(strip);
+    const sel = strip.querySelector('.pick.sel');
+    if (sel) strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
+    if (st.look) {
+      const L = list[st.look.at];
+      slider(st.look.strength, x => HXA.App.setLookStrength(x), 'strength', { end: () => HXA.App.changed('rows') });
+      value('strength ' + Math.round(st.look.strength * 100) + ' %', true);
+      hint(L.yours ? 'your light, colour and effects as one look' : T.hint(L.name));
+      row(
+        DB.rows.actions,
+        [
+          { text: 'apply ' + L.name, lit: true, tap: () => HXA.App.applyLook(), label: 'Keep this look' },
+          { text: 'cancel', tap: () => HXA.App.cancelLook(), label: 'Put everything back' }
+        ],
+        'actions'
+      );
+      return;
+    }
+    if (actionsFor >= 200 && list[actionsFor - 200]) {
+      const i = actionsFor - 200,
+        L = list[i];
+      value(note || L.name, true);
+      hint('your own look: rename it or remove it');
+      row(
+        DB.rows.actions,
+        [
+          { text: 'rename', tap: () => HXA.App.renameYours(i), label: 'Rename ' + L.name },
+          sure('remove', 'yours-' + L.name, () => HXA.App.removeYours(i), 'Remove ' + L.name)
+        ],
+        'actions'
+      );
+      return;
+    }
+    value(note || 'pick a look', !!note);
+    hint('whole recipes: light, colour and effects');
   }
 
   // the deck's own surface, under its rows: a drag here belongs to the deck (app.js reads the swipe down that
@@ -563,22 +829,38 @@ window.HXA = window.HXA || {};
     root.innerHTML = '';
     root.style.height = Li.L.H + 'px';
     const st = P.state;
-    if ((mode !== 'layers' || st.sel !== actionsFor) && (mode !== 'effects' || 100 + st.fxSel !== actionsFor)) actionsFor = -1;
+    if (
+      (mode !== 'layers' || st.sel !== actionsFor) &&
+      (mode !== 'effects' || 100 + st.fxSel !== actionsFor) &&
+      (mode !== 'looks' || actionsFor < 200)
+    )
+      actionsFor = -1;
+    // the rows are rebuilt under a held compare: its button is gone, so the hold ends with it
+    if (st.comparing) {
+      st.comparing = false;
+      HXA.Compositor.request();
+    }
     if (!st.plates.length || mode === 'closed') return;
     pullDown();
     if (mode === 'layers') layerRows();
     else if (mode === 'effects') effectRows();
     else if (mode === 'mask') maskRows();
     else if (mode === 'save') saveRows(note);
-    else laterRows(mode);
+    else if (mode === 'adjust') adjustRows();
+    else if (mode === 'looks') looksRows(note);
   }
 
   HXA.Beam = {
     build,
     onPress,
     shown,
+    adjShown,
+    hueName,
     clearActions: () => {
       actionsFor = -1;
+    },
+    holdLook: i => {
+      actionsFor = 200 + i;
     }
   };
 })();

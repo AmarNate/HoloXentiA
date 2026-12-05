@@ -4,6 +4,8 @@
  *   2. the stack: every visible layer onto the one under it, bottom first, then the effects on the result
  *   3. the screen: draw the stack onto the plate on screen, only when something changed
  *   4. the full-size stack for saving, one plate's original at a time
+ * α0.3: the stack runs adjust (light, colour, detail, the strokes) before the effects, and the frame (crop,
+ * straighten, rotate, flip) is the last copy, so every layer, mask and stroke stays in the photo's own units.
  */
 window.HXA = window.HXA || {};
 
@@ -15,7 +17,24 @@ window.HXA = window.HXA || {};
     canvas = null,
     pingA = null,
     pingB = null,
+    frameProg = null,
     queued = false;
+
+  // the last copy, framed: every shown pixel is read from the stack through the frame's affine; outside the
+  // levelled picture it is black (only ever seen while framing, never in a save: the crop holds only picture)
+  const FS_FRAME = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 o;
+uniform sampler2D u_src;
+uniform vec3 u_mx;
+uniform vec3 u_my;
+void main() {
+  vec2 t = vec2(v_uv.x, 1.0 - v_uv.y);
+  vec2 s = vec2(dot(u_mx, vec3(t, 1.0)), dot(u_my, vec3(t, 1.0)));
+  if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  o = vec4(texture(u_src, vec2(s.x, 1.0 - s.y)).rgb, 1.0);
+}`;
 
   function init(cv) {
     canvas = cv;
@@ -63,8 +82,17 @@ window.HXA = window.HXA || {};
     if (pingA && pingA.w === w && pingA.h === h) return;
     HXA.GL.free(ctx, pingA);
     HXA.GL.free(ctx, pingB);
-    pingA = HXA.GL.target(ctx, w, h);
-    pingB = HXA.GL.target(ctx, w, h);
+    pingA = pingB = null; // if the chip refuses a new one, nothing points at the freed pair
+    const a = HXA.GL.target(ctx, w, h);
+    let b;
+    try {
+      b = HXA.GL.target(ctx, w, h);
+    } catch (e) {
+      HXA.GL.free(ctx, a);
+      throw e;
+    }
+    pingA = a;
+    pingB = b;
   }
 
   // draws one plate onto 'from' into 'to'; texture is the plate's picture at this render's size
@@ -144,14 +172,50 @@ window.HXA = window.HXA || {};
     });
   }
 
+  // the framed copy of src into toFb at w x h
+  function frameOut(src, toFb, w, h, whole) {
+    const gl = ctx.gl;
+    if (!frameProg) frameProg = HXA.GL.program(gl, FS_FRAME);
+    const A = HXA.Frame.affine(whole);
+    gl.useProgram(frameProg.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, toFb);
+    gl.viewport(0, 0, w, h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, src.tex);
+    gl.uniform1i(frameProg.u.u_src, 0);
+    gl.uniform3fv(frameProg.u.u_mx, A.mx);
+    gl.uniform3fv(frameProg.u.u_my, A.my);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // the stack's size for a shown picture of w x h: the photo at the scale that puts one stack pixel on one screen
+  // pixel, never past the working copy's own detail (2048 on its long edge)
+  function stackSize(w, h, whole) {
+    const F = HXA.Frame;
+    if (F.isIdentity() && !whole) return [w, h];
+    const base = P.state.plates[0],
+      k = Math.min(w / F.size(whole).w, DB.limits.workLongEdge / Math.max(base.W, base.H));
+    return [Math.max(1, Math.round(base.W * k)), Math.max(1, Math.round(base.H * k))];
+  }
+
+  // layers, then adjust, then the effects: [the finished picture, the spare buffer]
+  function picture(from, to) {
+    const st = P.state;
+    [from, to] = HXA.Adjust.run(ctx, st.adj, from, to);
+    return HXA.FX.run(ctx, st.effects, from, to);
+  }
+
   function draw() {
     if (!P.state.plates.length) return;
     const t0 = performance.now();
     const w = canvas.width,
-      h = canvas.height;
-    const [layers, spare] = stack(w, h);
-    const [out] = HXA.FX.run(ctx, P.state.effects, layers, spare);
-    copyOut(out, null, w, h, false);
+      h = canvas.height,
+      whole = HXA.Frame.framing();
+    const [sw, sh] = stackSize(w, h, whole);
+    const [layers, spare] = stack(sw, sh);
+    const [out] = picture(layers, spare);
+    if (sw === w && sh === h && HXA.Frame.isIdentity() && !whole) copyOut(out, null, w, h, false);
+    else frameOut(out, null, w, h, whole);
     HXA.Compositor.lastMs = performance.now() - t0;
   }
 
@@ -183,6 +247,33 @@ window.HXA = window.HXA || {};
       for (const e of effects) {
         const [layers, spare] = stackInto(a, b);
         const [res] = HXA.FX.run(ctx, [e], layers, spare);
+        const px = new Uint8ClampedArray(w * h * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        flipRows(px, w, h);
+        out.push(new ImageData(px, w, h));
+      }
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      HXA.GL.free(ctx, a);
+      HXA.GL.free(ctx, b);
+    }
+    request();
+    return out;
+  }
+
+  // the looks: your layers with each recipe (adjust, then its effects), small; recipes are { adj, effects }
+  function lookPreviews(recipes, w, h) {
+    if (!P.state.plates.length) return [];
+    const gl = ctx.gl,
+      a = HXA.GL.target(ctx, w, h),
+      b = HXA.GL.target(ctx, w, h),
+      out = [];
+    try {
+      for (const r of recipes) {
+        let [from, to] = stackInto(a, b);
+        [from, to] = HXA.Adjust.run(ctx, r.adj, from, to, true);
+        const [res] = HXA.FX.run(ctx, r.effects, from, to);
         const px = new Uint8ClampedArray(w * h * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -237,11 +328,21 @@ window.HXA = window.HXA || {};
     return c;
   }
 
-  // the stack at w x h (the base photo's frame), each plate's original loaded, used and freed in turn;
-  // on any failure every buffer it made is freed, so a retry starts with the memory back
-  async function stackFull(w, h) {
+  // the framed picture at fw x fh: the stack drawn at the scale that gives the frame those pixels, each plate's
+  // original loaded, used and freed in turn; on any failure every buffer it made is freed, so a retry starts clean
+  async function stackFull(fw, fh) {
     const plates = P.state.plates,
-      base = plates[0];
+      base = plates[0],
+      F = HXA.Frame,
+      ident = F.isIdentity();
+    let w = fw,
+      h = fh;
+    if (!ident) {
+      // never past the photo's own pixels (there is no more detail there; the frame copy scales up if it must)
+      const k = Math.min(fw / F.size(false).w, 1, ctx.maxSize / Math.max(base.W, base.H));
+      w = Math.max(1, Math.round(base.W * k));
+      h = Math.max(1, Math.round(base.H * k));
+    }
     let from = HXA.GL.target(ctx, w, h),
       to = null;
     try {
@@ -260,18 +361,34 @@ window.HXA = window.HXA || {};
       HXA.GL.free(ctx, to);
       throw e;
     }
-    // the effects run on the full-size stack too; the buffer they finish in is kept, the other freed
+    // adjust and the effects run on the full-size stack too; the buffer they finish in is kept, the other freed
     let spare;
     try {
-      [from, spare] = HXA.FX.run(ctx, P.state.effects, from, to);
+      [from, spare] = picture(from, to);
       HXA.GL.healthy(ctx, null, null);
     } catch (e) {
       HXA.GL.free(ctx, from);
       HXA.GL.free(ctx, to);
       throw e;
     }
+    if (ident) {
+      HXA.GL.free(ctx, spare);
+      return from;
+    }
+    // the frame, last: the crop, levelled, turned and mirrored, at the size the save asked for
     HXA.GL.free(ctx, spare);
-    return from;
+    let framed = null;
+    try {
+      framed = HXA.GL.target(ctx, fw, fh);
+      frameOut(from, framed.fb, fw, fh, false);
+      HXA.GL.healthy(ctx, null, null);
+    } catch (e) {
+      HXA.GL.free(ctx, framed);
+      throw e;
+    } finally {
+      HXA.GL.free(ctx, from);
+    }
+    return framed;
   }
 
   // reads w x h pixels of the stack, cropped to the frame he chose, top row first;
@@ -299,6 +416,8 @@ window.HXA = window.HXA || {};
   function restore() {
     ctx = HXA.GL.create(canvas);
     HXA.FX.reset();
+    HXA.Adjust.reset();
+    frameProg = null;
     P.state.plates.forEach(p => (p.tex = null));
     pingA = pingB = null;
     request();
@@ -327,6 +446,7 @@ window.HXA = window.HXA || {};
     restore,
     maskUniforms,
     previews,
+    lookPreviews,
     placeOf: i => (i === 0 ? [1, 1, 0, 0] : place(P.state.plates[i], P.state.plates[0])),
     free: t => HXA.GL.free(ctx, t),
     maxSize: () => ctx.maxSize,

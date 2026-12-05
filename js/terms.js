@@ -10,10 +10,10 @@ window.HXA = window.HXA || {};
   // id: [name, hint]
   const W = {
     // sections
-    adjust: ['adjust', 'light, colour, detail, frame · in α0.3'],
+    adjust: ['adjust', 'light, colour, detail and frame, live'],
     layers: ['layers', 'pictures stacked on your photo'],
     effects: ['effects', 'what the light does to the whole stack'],
-    looks: ['looks', 'your saved mixes, one tap: lands in α0.3'],
+    looks: ['looks', 'whole recipes: light, colour and effects'],
 
     // the blends
     normal: ['normal', 'covers what is under it'],
@@ -68,6 +68,49 @@ window.HXA = window.HXA || {};
     'sharpen.amount': ['amount', 'how crisp'],
     'sharpen.radius': ['radius', 'fine detail or bigger edges'],
 
+    // adjust: the groups
+    light: ['light', 'how bright, how much contrast'],
+    'adj.colour': ['colour', 'warmth, tint, saturation, grading'],
+    detail: ['detail', 'local contrast, texture, haze, grain'],
+    frame: ['frame', 'crop, straighten, rotate, flip'],
+    // light
+    exposure: ['exposure', 'the whole photo brighter or darker'],
+    contrast: ['contrast', 'darker darks, lighter lights, or flatter'],
+    highlights: ['highlights', 'the bright parts only'],
+    shadows: ['shadows', 'the dark parts only'],
+    whites: ['whites', 'where the brightest white sits'],
+    blacks: ['blacks', 'where the deepest black sits'],
+    dodge: ['dodge & burn', 'paint light on or off with your finger'],
+    'dodge.dodge': ['dodge', 'paint light on with your finger'],
+    'dodge.burn': ['burn', 'paint light off with your finger'],
+    'dodge.erase': ['erase', 'rub out what you painted'],
+    // colour
+    warmth: ['warmth', 'cooler blue or warmer orange'],
+    tint: ['tint', 'greener or more magenta'],
+    'adj.saturation': ['saturation', 'more or less colour everywhere'],
+    grading: ['grading', 'colour into the darks, mids or lights'],
+    'grading.shadows': ['shadows', 'colour into the dark parts only'],
+    'grading.midtones': ['midtones', 'colour into the middle tones only'],
+    'grading.highlights': ['highlights', 'colour into the bright parts only'],
+    // detail
+    clarity: ['clarity', 'punch in the middle tones'],
+    texture: ['texture', 'fine detail: skin, fabric, grain'],
+    dehaze: ['dehaze', 'cuts through haze, or adds it'],
+    noise: ['noise', 'smooths grain without losing edges'],
+    // frame
+    crop: ['crop', 'drag the corners or the middle'],
+    straighten: ['straighten', 'level it; the crop zooms in to fill'],
+    rotate: ['rotate', 'a quarter turn at a time'],
+    flip: ['flip', 'mirror it left to right'],
+    free: ['free', 'any shape you drag'],
+    // looks
+    neon: ['neon', 'cold shadows, magenta light, a glow'],
+    film: ['film', 'faded, warm, a little less colour'],
+    silver: ['silver', 'almost no colour, cold and crisp'],
+    dusk: ['dusk', 'warm light, lifted darks'],
+    mono: ['mono', 'black and white with punch'],
+    THEE: ['THEE', 'your red against cyan split'],
+
     // save
     original: ['original', 'the whole photo, its own shape'],
     post: ['4:5 post', 'the Instagram post shape'],
@@ -76,5 +119,8 @@ window.HXA = window.HXA || {};
 
   const name = id => (W[id] ? W[id][0] : id);
   const hint = id => (W[id] ? W[id][1] : '');
-  HXA.Terms = { name, hint };
+  // adjust shares two words with the blends (colour, saturation): its own entries win inside adjust only
+  const adjName = id => (W['adj.' + id] ? W['adj.' + id][0] : name(id));
+  const adjHint = id => (W['adj.' + id] ? W['adj.' + id][1] : hint(id));
+  HXA.Terms = { name, hint, adjName, adjHint };
 })();

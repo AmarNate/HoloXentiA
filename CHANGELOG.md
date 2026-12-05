@@ -1,5 +1,23 @@
 # HXA · changelog
 
+## α0.3 · 5 Dec 2026 · adjust, dodge & burn, looks, H · X · A
+
+**Asked:** the α0.3 drop (adjust: light, colour with grading, detail, frame/crop; dodge & burn; looks). Card answers: dodge & burn inside adjust; a look holds everything (adjust + effects), built-in plus his own; frame/crop in adjust with save's guide on top. Curves: "I never used that tbh", so left out (Claude's call). Boards approved, all four. Then: "small faint H and A next to X, don't want no beef with X", as capital H, the X, capital A.
+
+**Done:**
+- **adjust** opens on a row of light · colour · detail · frame. Every slider is live, no apply. A dot on the dial marks what you changed. reset · hold to compare · reset all (asks once more).
+- **light:** exposure (stops), contrast, highlights, shadows, whites, blacks, and **dodge & burn**: the photo stands whole above the deck, you paint with your finger (dodge / burn / erase / clear), the slider switches between size and strength, and a dashed ring shows the brush. Strokes follow the photo through any crop.
+- **colour:** warmth, tint, saturation, **grading** (shadows / midtones / highlights, each with its own colour on a rainbow slider and its own amount).
+- **detail:** clarity, texture, dehaze, noise.
+- **frame:** crop (drag the corners or the middle; free, original, 1:1, 4:5, 9:16), straighten (the crop zooms in so no black corner shows, and grows back when level), rotate ↻, flip ⇋, reset frame. While framing, the whole photo shows above the deck with the crop dashed and a thirds grid on it; leave frame and you see the crop. Save starts from the framed picture.
+- **looks:** picks of your own picture with each look: neon, film, silver, dusk, mono, THEE (your red/cyan split), plus yours. Tap one to try it, set its strength, then apply or cancel (leaving throws it away). + save yours keeps what you have as a look of your own on this phone; hold one of yours to rename or remove it.
+- **H · X · A:** a faint capital H and A either side of the X, never lit, not a control.
+- The manual has pages for adjust, light, dodge & burn, colour and grading, detail, frame, looks.
+
+**Independent review (before the sheets) found and fixed:** straighten didn't grow the crop back at level; flip didn't mirror the level; rotate went the wrong way once flipped; leaving looks mid-try didn't redraw (the screen kept the look); a crop pushed into a corner could collapse to nothing; moving the photo off the bottom kept the old frame and strokes; a save from a small crop could ask for a huge buffer; hold to compare could stick; the colour and saturation blend hints were overwritten by adjust's.
+
+**Not touched:** layers, masks, effects and save behave as in α0.2c (save now starts from the framed picture).
+
 ## α0.2c · 5 Dec 2026 · try, then apply
 
 **Asked:** the mask was unclear ("I see the circle and black and adjusting but I'm not sure where that goes"; "there's no apply button so I'm not sure if it's on"); "apply could also transfer to effects, because maybe I just wanna test out without applying". Ruled: leaving without apply throws the trial away, like PicsArt.

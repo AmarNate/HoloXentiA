@@ -30,6 +30,8 @@ window.HXA = window.HXA || {};
     L.topY = Math.max(safeTop, 6);
     L.plateBottom = L.xY - DB.plateGap;
     setDeck(P.state.mode);
+    // the crop and dodge & burn need every corner of the photo under a finger: the photo stands above the deck
+    if (HXA.Frame.above()) L.plateBottom = L.deckTop - 12;
     L.deckBottom = L.xY - DB.deck.bottomInset;
     L.plateTop = L.topY + 44;
     plateRect();
@@ -44,19 +46,23 @@ window.HXA = window.HXA || {};
     const base = P.state.plates[0];
     const aw = DB.stage.width - 2 * DB.plateSide,
       ah = L.plateBottom - L.plateTop;
-    const ar = base ? base.W / base.H : 3 / 4;
+    const ar = base ? HXA.Frame.aspect(HXA.Frame.framing()) : 3 / 4; // framing: the whole view, else the crop
     let w = aw,
       h = aw / ar;
     if (h > ah) {
       h = ah;
       w = ah * ar;
     }
-    L.plate = { x: (DB.stage.width - w) / 2, y: L.plateBottom - h, w, h };
+    // a photo that fills the height stands on its bottom edge; a wider one (a landscape, a 16:9, a wide crop) sits in
+    // the middle of the room, so the deck no longer covers most of it (his phone, 5 Dec 2026: "widescreen pics clip")
+    const y = h < ah - 1 ? L.plateTop + (ah - h) / 2 : L.plateBottom - h;
+    L.plate = { x: (DB.stage.width - w) / 2, y, w, h };
   }
 
   // the deck grows by the picks strip in the effects section; the rows always hang under the strip
+  // (looks wear the same strip; adjust a row of its groups)
   function setDeck(mode) {
-    const picks = mode === 'effects' ? DB.deck.picks : 0;
+    const picks = mode === 'effects' || mode === 'looks' ? DB.deck.picks : mode === 'adjust' ? DB.deck.groups : 0;
     L.deckTop = L.xY - DB.deck.height - picks;
     L.rowsTop = L.deckTop + picks;
   }

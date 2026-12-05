@@ -15,7 +15,9 @@
     "2026-12-04e": "the base plate is always drawn as the frame (unmoved, unsized, unblended); every plate keeps its own settings when it passes through the base",
     "2026-12-04f": "no invented names: plates are layers, the shutter is the mask; standard tool names, no second naming set; a hint line on every control",
     "2026-12-04g": "the four sections (adjust, layers, effects, looks) stay around the X as lamps, layers left and effects right; guide at the top; the in-app manual per the 28 Nov ruling",
-    "2026-12-04h": "build the whole photo side in drops: α0.2 effects (rgb split, glow, zoom blur, motion blur with echoes, fade, vibrance, sharpen) with masks; α0.3 adjust, dodge and burn, looks; α0.4 the rest of the effects"
+    "2026-12-04h": "build the whole photo side in drops: α0.2 effects (rgb split, glow, zoom blur, motion blur with echoes, fade, vibrance, sharpen) with masks; α0.3 adjust, dodge and burn, looks; α0.4 the rest of the effects",
+    "2026-12-05a": "effects and masks are tried first: apply keeps, cancel or leaving throws the trial away (apply is for effects, not global)",
+    "2026-12-05b": "α0.3: adjust is live (no apply): light, colour (with grading), detail, frame; dodge & burn inside adjust > light; curves left out (Claude's call: he has never used it); looks are whole recipes (adjust + effects), built-in and his own, tried first like effects; frame/crop in adjust, save keeps its post/story guide on top"
   },
   "repo": "AmarNate/HoloXentiA (GitHub Pages, public): https://amarnate.github.io/HoloXentiA/ (the path is case-sensitive)",
   "device_concept": {

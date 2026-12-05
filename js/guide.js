@@ -100,10 +100,46 @@ window.HXA = window.HXA || {};
       'The share sheet only opens straight from a tap, so it takes two.'
     ],
     [
-      'adjust and looks',
-      'Light, colour (grading, curves), detail, frame and crop; your saved looks.',
-      'They land in α0.3.',
-      'The words are already on the bench so you know where they will live.'
+      'adjust',
+      'The general settings, under one umbrella: light, colour, detail and frame. They change the whole picture (every layer), before the effects.',
+      'Tap adjust, then pick a group on the top row of the deck. The dial under it is that group\u2019s options; the slider moves the one in use, live, with nothing to apply. An option you have changed wears a dot on the dial. reset puts the option in use back; hold to compare shows the picture without adjust while you hold it; reset all puts light, colour and detail back (it asks once more).',
+      'Apply is for effects, where you try things. Adjust is the dials you turn while you look, so it moves as you move.'
+    ],
+    [
+      'light',
+      'exposure, contrast, highlights, shadows, whites, blacks, and dodge & burn.',
+      'exposure brightens or darkens everything, in stops. contrast pushes darks and lights apart (or flatter, below zero). highlights and shadows reach only the bright or the dark parts; whites and blacks move the very ends.',
+      'The usual editor names, so nothing has to be learned twice.'
+    ],
+    [
+      'dodge & burn',
+      'Light painted by hand: dodge paints light on, burn paints it off, erase rubs it out.',
+      'On the light dial, turn to dodge & burn. The photo stands whole above the deck so every corner is under your finger. Pick dodge, burn or erase, then paint on the photo; the dashed ring is the brush. size and strength switch what the slider moves. clear takes every stroke away (it asks once more). The strokes follow the photo through any crop.',
+      'The way a darkroom printer shaped light: on a face, an eye, the edge of a glow.'
+    ],
+    [
+      'colour and grading',
+      'warmth, tint, saturation, and grading: colour pushed into the darks, the middle tones or the lights.',
+      'For grading, pick shadows, midtones or highlights on the bottom row. The rainbow slider picks the colour; the slider under the hint is how much. Each tone keeps its own colour, so cold shadows and warm lights can sit together.',
+      'Grading is how a film look is made: colour into the tones, not over the whole picture.'
+    ],
+    [
+      'detail',
+      'clarity, texture, dehaze and noise.',
+      'clarity is punch in the middle tones; texture is the fine detail (skin, fabric, grain); dehaze cuts through haze, or adds it below zero; noise smooths grain while keeping edges.',
+      'Sharpen stays in effects; these shape detail more gently.'
+    ],
+    [
+      'frame',
+      'crop, straighten, rotate and flip.',
+      'While frame is open the whole photo shows above the deck with the crop dashed on it. Drag a corner to size the crop, or the middle to move it. Pick free, original, 1:1, 4:5 or 9:16 for its shape. straighten levels the photo on the slider, and the crop zooms in so no black corner ever shows. rotate turns a quarter at a time; flip mirrors it. Leave frame and you see the crop. Save still puts its post or story guide on top of it.',
+      'Layers, masks and strokes all stay where you put them on the photo; only the finished picture is framed.'
+    ],
+    [
+      'looks',
+      'Whole recipes: light, colour and effects in one tap. neon, film, silver, dusk, mono, THEE, and the ones you save.',
+      'Tap looks; every look is a picture of your photo with it. Tap one to try it: the strength slider turns it down, apply keeps it, cancel or leaving puts everything back. A look replaces your adjust and your effects (never your layers, strokes or frame). + save yours turns what you have now into a look of your own; hold one of yours to rename or remove it. Yours stay on this phone.',
+      'Your own way of finishing a picture, kept, so the next photo is one tap from it.'
     ]
   ];
 
