@@ -446,7 +446,7 @@ window.HXA = window.HXA || {};
       value(T.name(e.id) + ' · ' + (st.fxSel + 1) + ' of ' + st.effects.length, true);
       hint('the light passes through them in number order');
     } else {
-      const ids = def.p.map(([k]) => e.id + '.' + k);
+      const ids = def.p.filter(q => q[4] !== 'seed').map(([k]) => e.id + '.' + k); // a seed is rolled, never slid
       dial(ids, e.id + '.' + e.param, id => HXA.App.setEffectParam(id.split('.')[1]));
       const [k, min, max, , unit] = def.p.find(q => q[0] === e.param);
       slider((e.v[k] - min) / (max - min), v => HXA.App.setEffectValue(k, min + v * (max - min)), T.name(e.id + '.' + k));
@@ -458,6 +458,7 @@ window.HXA = window.HXA || {};
         DB.rows.actions,
         [
           { text: 'apply ' + T.name(e.id), lit: true, tap: () => HXA.App.applyTrial(), label: 'Keep it in your stack' },
+          ...(e.id === 'glitch' ? [{ text: 'reroll', tap: () => HXA.App.reroll(), label: 'A new random glitch' }] : []),
           { text: 'cancel', tap: () => HXA.App.cancelTrial(), label: 'Throw it away' }
         ],
         'actions'
@@ -468,6 +469,7 @@ window.HXA = window.HXA || {};
     row(
       DB.rows.actions,
       [
+        ...(e.id === 'glitch' ? [{ text: 'reroll', tap: () => HXA.App.reroll(), label: 'A new random glitch' }] : []),
         { text: maskWord(m), tap: () => HXA.App.openMask('effect'), label: 'Mask on this effect' },
         { text: e.hidden ? 'show' : 'hide', tap: () => HXA.App.effectAction(st.fxSel, e.hidden ? 'show' : 'hide'), label: 'Hide or show' },
         sure('remove', e, () => HXA.App.effectAction(st.fxSel, 'remove'), 'Remove this effect')
@@ -754,7 +756,7 @@ window.HXA = window.HXA || {};
       );
       b.setAttribute(
         'aria-label',
-        L.name + (trial ? ', trying it' : '') + ': ' + (L.yours ? 'one of yours, hold to rename or remove' : T.hint(L.name))
+        L.name + (trial ? ', trying it' : '') + ': ' + (L.yours ? 'one of yours, hold to rename or remove' : T.hint('look.' + L.name))
       );
     }
     return b;
@@ -781,7 +783,7 @@ window.HXA = window.HXA || {};
       const L = list[st.look.at];
       slider(st.look.strength, x => HXA.App.setLookStrength(x), 'strength', { end: () => HXA.App.changed('rows') });
       value('strength ' + Math.round(st.look.strength * 100) + ' %', true);
-      hint(L.yours ? 'your light, colour and effects as one look' : T.hint(L.name));
+      hint(L.yours ? 'your light, colour and effects as one look' : T.hint('look.' + L.name));
       row(
         DB.rows.actions,
         [

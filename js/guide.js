@@ -47,8 +47,8 @@ window.HXA = window.HXA || {};
     ],
     [
       'effects',
-      'What the light does to the whole stack: glow, rgb split, zoom blur, motion blur, fade, vibrance, sharpen.',
-      'Tap + effect. A dial of every effect opens; swipe to read each hint, then tap add. Your effects are listed in a row in the order the light passes through: left runs first, right runs last. Hold one for earlier and later. Each effect has its own options on the dial, and its own mask.',
+      'What the light does to the whole stack: rgb split, glow, zoom blur, motion blur, fade, vibrance, sharpen, halation, grain, light leak, bokeh, vignette, mono, light rays and glitch.',
+      'Tap effects: every effect is a small picture of your photo with it, in a strip across the top of the deck. Tap one to try it; apply keeps it, cancel or leaving throws it away. The ones you keep are lit and numbered in the order the light passes through them; hold one for earlier and later. Each effect has its own options on the dial, and its own mask. Four at a time for now.',
       'Effects run on the finished layers, so a glow lights the particles and the figure together, the way real light would.'
     ],
     [
@@ -92,6 +92,54 @@ window.HXA = window.HXA || {};
       'Sharper edges, without halos.',
       'amount is how crisp; radius picks fine detail or bigger edges.',
       'Every edge is held inside its own darkest and lightest neighbours, so it can never overshoot into a bright rim. That rim is the halo other apps leave.'
+    ],
+    [
+      'halation',
+      'The red glow film gets round bright edges: light that went through the film, bounced off its back and came back warm.',
+      'amount is how strong; size is how far it spreads; threshold is how bright an edge has to be before it glows.',
+      'It is the light behaving like film, not a filter laid over it.'
+    ],
+    [
+      'grain',
+      'Film grain over the whole picture.',
+      'amount is how much; size goes from fine to coarse; colour turns grey grain into coloured grain. It sits mostly in the middle tones, where film shows it.',
+      'Grain gives a clean phone picture some texture to hold the eye.'
+    ],
+    [
+      'light leak',
+      'Light spilling in from an edge, as if the camera back opened a crack.',
+      'colour is the colour of the burn; edge picks where round the frame it comes in; spread is how far it reaches; strength is how bright it burns. It is drawn by the app, so it fits any photo.',
+      'A warm accident you can place.'
+    ],
+    [
+      'bokeh',
+      'A lens blur: the picture goes out of focus and bright points bloom into round discs.',
+      'It opens with its mask on and inverted, so whatever sits inside the oval stays sharp: put the oval on your subject (mask in the row under the slider). blur is how far out of focus; discs is how much the lights bloom.',
+      'A phone photo knows nothing about depth, so you tell it what stays sharp.'
+    ],
+    [
+      'vignette',
+      'The edges fall darker, round a centre you drag.',
+      'Drag the ring on the photo to move the centre. amount darkens the edges (below zero it lightens them); size is how big the clear middle is; soft is a hard edge or a long fade.',
+      'It pulls the eye to where you put the centre.'
+    ],
+    [
+      'mono',
+      'Black and white, with its own contrast and a colour you can wash through it.',
+      'contrast makes the grey flatter or punchier; tint picks a colour; tone is how much of it sits in the middle tones.',
+      'For when the colour is in the way of the shape.'
+    ],
+    [
+      'light rays',
+      'Light streaming out from a point you drag, through whatever is bright.',
+      'Drag the ring on the photo to put the source. length is how far the rays run; strength is how bright; threshold is how bright a part must be to shine; colour tints the light (it starts on your photo\u2019s own light).',
+      'The light finds its way through the bright parts of your picture, so every photo throws its own rays.'
+    ],
+    [
+      'glitch',
+      'Sliced bands pushed sideways, red and cyan tearing along them, scanlines over all.',
+      'bands is how many slices break; shift is how far they slide; tears is how far red and cyan rip apart; scanlines lays fine screen lines over it. reroll gives a new random glitch with the same settings; keep the one you like.',
+      'Random, but yours: the roll is kept, so the save is exactly what you saw.'
     ],
     [
       'save',

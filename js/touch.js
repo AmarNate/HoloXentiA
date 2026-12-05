@@ -74,9 +74,10 @@ window.HXA = window.HXA || {};
       `<circle cx="${r.x}" cy="${r.y}" r="1.6" fill="var(--core)"/></g>`;
   }
 
+  // the selected effect when it has a centre he drags (zoom blur, vignette, light rays)
   function zoomSelected() {
     const e = P.state.effects[P.state.fxSel];
-    return e && e.id === 'zoom' && !e.hidden ? e : null;
+    return e && DB.effects[e.id].centre && !e.hidden ? e : null;
   }
 
   // the zoom blur's centre: a ring with a cross, drag it on the photo

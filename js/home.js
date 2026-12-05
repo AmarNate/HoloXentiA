@@ -2,15 +2,18 @@
  * The bench before a photo: a spotlight from above onto a static hologram of the X, his split laid over it
  * (red against cyan, a violet core, a magenta seam, a few slices shifted, scanlines). Approved 5 Dec 2026.
  * Drawn once per layout on its own canvas; gone the moment a photo lands.
+ * H · X · A (his ask, 5 Dec 2026): an H and an A stand either side of the X in the same split hologram, so the
+ * emitter reads HXA everywhere it appears: here, on the icon, and faint beside the small X under the deck.
+ * The icon is drawn by the same code, the X exactly in the middle of its square (tools/make_icon.js).
  */
 window.HXA = window.HXA || {};
 
 (function () {
   'use strict';
   const SPLIT = [
-    ['rgb(255,40,70)', -1, 0.95],
-    ['rgb(0,230,220)', 1, 0.95],
-    ['rgb(120,60,255)', 0, 0.35]
+    ['rgb(255,30,80)', -1, 1],
+    ['rgb(0,240,235)', 1, 1],
+    ['rgb(140,60,255)', 0, 0.45]
   ];
 
   // one pass of the hologram: four tapered funnels from one root, strings bending between the arms
@@ -31,8 +34,21 @@ window.HXA = window.HXA || {};
       g.lineTo(ex - 2.5 * px, ey - 2.5 * py);
       g.lineTo(cx - 10 * px, cy - 10 * py);
       g.closePath();
+      // a hologram is light you can see through: a thin body, bright edges, a glow round them
+      g.globalAlpha = alpha * 0.3;
       g.fill();
+      g.shadowColor = col;
+      g.globalAlpha = alpha * 0.55; // a wide soft glow first, then the crisp lit edge on it
+      g.shadowBlur = 22;
+      g.lineWidth = 2.4;
+      g.stroke();
+      g.globalAlpha = alpha;
+      g.shadowBlur = 8;
+      g.lineWidth = 1.1;
+      g.stroke();
+      g.shadowBlur = 0;
     });
+    g.globalAlpha = alpha;
     g.lineWidth = 0.8;
     [0, 90, 180, 270].forEach(q =>
       [0.55, 0.75, 0.92].forEach((rr, k) => {
@@ -81,7 +97,9 @@ window.HXA = window.HXA || {};
   }
 
   // the hologram three times, split, on its own layer, then laid down with a few slices shifted
-  function hologram(g, W, H, k, cx, cy, size) {
+  // o.name: the HoloXentiA line under it (the bench, not the icon)
+  function hologram(g, W, H, k, cx, cy, size, o) {
+    o = Object.assign({ name: true, mark: 0.5, gap: 1.12 }, o);
     const layer = document.createElement('canvas');
     layer.width = W * k;
     layer.height = H * k;
@@ -89,12 +107,28 @@ window.HXA = window.HXA || {};
     L.scale(k, k);
     L.globalCompositeOperation = 'lighter';
     SPLIT.forEach(([col, dir, a]) => emitter(L, cx + dir * 7, cy + dir * 0.5, size, col, a));
-    L.font = '900 30px "HXA Doto", monospace';
+    // H and A either side of the X, split like it, their middles on the X's middle
+    L.font = '900 ' + Math.round(size * o.mark) + 'px "HXA Doto", monospace';
     L.textAlign = 'center';
-    SPLIT.forEach(([col, dir]) => {
+    L.textBaseline = 'middle';
+    SPLIT.forEach(([col, dir, a]) => {
       L.fillStyle = col;
-      L.fillText('HoloXentiA', cx + dir * 2, cy + size + 64);
+      L.shadowColor = col;
+      L.shadowBlur = 18;
+      L.globalAlpha = a * 0.5;
+      L.fillText('H', cx - size * o.gap + dir * 3, cy + dir * 0.5);
+      L.fillText('A', cx + size * o.gap + dir * 3, cy + dir * 0.5);
+      L.shadowBlur = 0;
     });
+    L.globalAlpha = 1;
+    L.textBaseline = 'alphabetic';
+    if (o.name) {
+      L.font = '900 30px "HXA Doto", monospace';
+      SPLIT.forEach(([col, dir]) => {
+        L.fillStyle = col;
+        L.fillText('HoloXentiA', cx + dir * 2, cy + size + 64);
+      });
+    }
     g.drawImage(layer, 0, 0, W, H);
     [
       [cy - 4, 10, -14],
@@ -102,11 +136,47 @@ window.HXA = window.HXA || {};
       [cy + 50, 3, -8]
     ].forEach(([y, h, dx]) => g.drawImage(layer, 0, y * k, W * k, h * k, dx, y, W, h));
     g.fillStyle = 'rgba(255,0,170,0.55)';
-    g.fillRect(cx - size * 1.1, cy + 18, size * 2.2, 1.2);
+    g.fillRect(cx - size * 1.45, cy + 18, size * 2.9, 1.2);
     g.globalCompositeOperation = 'multiply';
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    for (let y = cy - size - 10; y < cy + size + 90; y += 3) g.fillRect(cx - size * 1.6, y, size * 3.2, 1);
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    for (let y = cy - size - 10; y < cy + size + 90; y += 3) g.fillRect(cx - size * 1.7, y, size * 3.4, 1);
     g.globalCompositeOperation = 'source-over';
+    glints(g, cx, cy, size, o);
+  }
+
+  // the shine: where the projection catches the spotlight, a point of light with a short cross flare
+  function glints(g, cx, cy, size, o) {
+    const pts = [
+      [cx + size * 0.71, cy - size * 0.71, 1],
+      [cx - size * 0.71, cy + size * 0.71, 0.8],
+      [cx - size * 0.18, cy - size * 0.1, 0.7],
+      [cx - size * o.gap - size * o.mark * 0.28, cy - size * o.mark * 0.32, 0.6],
+      [cx + size * o.gap, cy - size * o.mark * 0.42, 0.7]
+    ];
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    pts.forEach(([x, y, k]) => {
+      const r = size * 0.14 * k,
+        core = g.createRadialGradient(x, y, 0, x, y, r);
+      core.addColorStop(0, 'rgba(255,255,255,0.95)');
+      core.addColorStop(0.2, 'rgba(200,250,255,0.55)');
+      core.addColorStop(1, 'rgba(120,60,255,0)');
+      g.fillStyle = core;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+      [
+        [r * 2.4, 0.9],
+        [r * 1.4, 0.9]
+      ].forEach(([len, w], i) => {
+        const lg = i ? g.createLinearGradient(x, y - len, x, y + len) : g.createLinearGradient(x - len, y, x + len, y);
+        lg.addColorStop(0, 'rgba(255,255,255,0)');
+        lg.addColorStop(0.5, 'rgba(255,255,255,0.75)');
+        lg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = lg;
+        if (i) g.fillRect(x - w / 2, y - len, w, len * 2);
+        else g.fillRect(x - len, y - w / 2, len * 2, w);
+      });
+    });
+    g.restore();
   }
 
   function draw(show) {
@@ -140,5 +210,22 @@ window.HXA = window.HXA || {};
     );
   }
 
-  HXA.Home = { show };
+  // the app icon: the same scene on a square, the X exactly in its middle, no name (the phone writes HXA under it)
+  function icon(px) {
+    const c = document.createElement('canvas');
+    c.width = c.height = px;
+    const g = c.getContext('2d'),
+      u = px / 402; // drawn on a 402 square, scaled to the icon
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, px, px);
+    g.setTransform(u, 0, 0, u, 0, 0);
+    const cx = 201,
+      cy = 201,
+      size = 104;
+    spotlight(g, cx, 8, cy + size + 40, size);
+    hologram(g, 402, 402, u, cx, cy, size, { name: false, mark: 0.72, gap: 1.08 });
+    return c;
+  }
+
+  HXA.Home = { show, icon };
 })();

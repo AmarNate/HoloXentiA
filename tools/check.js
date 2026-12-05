@@ -148,6 +148,14 @@ async function run() {
   });
   log('screen drops black', 'black around particles vanishes', `corner pixel ${blackKept}`, Math.max(...blackKept) < 40 ? 'PASS' : 'FAIL');
 
+  if (process.env.ONLY === 'a04') {
+    await marks(p);
+    await iconCentre(p);
+    await effects04(p, shot);
+    log('page errors', 'zero', errs.join(' | ') || 'none', errs.length ? 'FAIL' : 'PASS');
+    await b.close();
+    return report();
+  }
   if (process.env.ONLY === 'a03') {
     // a quick pass over the α0.3 lines alone (the full run is the one that counts)
     await adjust(p, shot);
@@ -167,10 +175,12 @@ async function run() {
   await readable(p, shot);
   await chrome(p, shot);
   await marks(p);
+  await iconCentre(p);
   await save(p, shot);
   await adjust(p, shot);
   await looks(p, shot);
   await wide(p, shot);
+  await effects04(p, shot);
   await guide(p, shot);
   await backAndOver(p, shot);
   await allBlends(b);
@@ -503,8 +513,9 @@ async function effects(p, shot) {
     [...document.querySelectorAll('.pick canvas')].map(c => {
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       let s = 0;
-      for (let i = 0; i < d.length; i += 4) s += d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7;
-      return Math.round(s / (d.length / 4));
+      // a weighted sum over every pixel, unrounded: two effects that change a little (grain, sharpen) stay apart
+      for (let i = 0; i < d.length; i += 4) s += (d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) * (1 + ((i / 4) % 7));
+      return s;
     })
   );
   log(
@@ -521,19 +532,20 @@ async function effects(p, shot) {
     await p.locator(`.pick[data-id=${id}]`).click();
     await settle(p);
     await p.waitForTimeout(300);
-    const g = await grab(p),
+    const g = await freshPx(p),
       d = (100 * changedPx(none, g)) / g.length;
     seen.push(`${id} ${d.toFixed(1)}%`);
     await tapText(p, 'cancel');
     await p.waitForTimeout(300);
-    restored += changedPx(none, await grab(p));
+    restored += changedPx(none, await freshPx(p));
   }
   const left = await p.evaluate(() => HXA.Plates.state.effects.length);
   log(
     'tap each pick, then cancel',
     'the effect is tried on the picture (defaults, % of pixels); cancel puts the picture back exactly',
     `${seen.join(', ')}; after cancels ${restored} px differ, ${left} in the stack`,
-    seen.every(x => parseFloat(x.split(' ')[1]) > 1) && restored === 0 && left === 0 ? 'PASS' : 'FAIL'
+    // halation and light rays only touch what is bright: on this dark stack that is a few tenths of a percent
+    seen.every(x => parseFloat(x.split(' ')[1]) > (/^(halation|rays)/.test(x) ? 0.1 : 1)) && restored === 0 && left === 0 ? 'PASS' : 'FAIL'
   );
   await p.locator('.pick[data-id=fade]').click();
   await settle(p);
@@ -863,6 +875,45 @@ async function marks(p) {
   );
 }
 
+// the icon: its hologram sits in the middle of the square (his ask, 5 Dec 2026: "X is not centered")
+async function iconCentre(p) {
+  const r = await p.evaluate(
+    src =>
+      new Promise(res => {
+        const im = new Image();
+        im.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = im.width;
+          c.height = im.height;
+          const g = c.getContext('2d');
+          g.drawImage(im, 0, 0);
+          const d = g.getImageData(0, 0, c.width, c.height).data;
+          let sx = 0,
+            sy = 0,
+            n = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 80) {
+              const k = i / 4;
+              sx += k % c.width;
+              sy += Math.floor(k / c.width);
+              n++;
+            }
+          }
+          res([sx / n / c.width, sy / n / c.height, n]);
+        };
+        im.src = src;
+      }),
+    // read here and handed over as data, so the page's canvas is not tainted by a file:// picture
+    'data:image/png;base64,' + fs.readFileSync(path.resolve(path.dirname(INDEX), 'icon-512.png')).toString('base64')
+  );
+  log(
+    'the icon',
+    'its hologram (H · X · A) in the middle of the square',
+    `centre ${(r[0] * 100).toFixed(1)} %, ${(r[1] * 100).toFixed(1)} % (${r[2]} lit pixels)`,
+    Math.abs(r[0] - 0.5) < 0.02 && Math.abs(r[1] - 0.5) < 0.02 ? 'PASS' : 'FAIL'
+  );
+}
+
 async function save(p, shot) {
   await p.locator('#save').click();
   await settle(p);
@@ -958,6 +1009,19 @@ async function fresh(p) {
 async function freshPx(p) {
   await p.evaluate(() => HXA.Compositor.draw());
   return grab(p);
+}
+// every channel of every pixel, drawn now (for colour changes that leave the red channel alone)
+async function freshAll(p) {
+  return p.evaluate(() => {
+    HXA.Compositor.draw();
+    const c = document.getElementById('plate'),
+      gl = c.getContext('webgl2'),
+      px = new Uint8Array(c.width * c.height * 4);
+    gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const out = new Array(c.width * c.height);
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) out[j] = px[i] * 65536 + px[i + 1] * 256 + px[i + 2];
+    return out;
+  });
 }
 // share of the plate's pixels that changed between two reads
 const share = (a, b) => changedPx(a, b) / a.length;
@@ -1616,6 +1680,124 @@ async function wide(p, shot) {
     'sits in the middle of the room, whole, with the deck clear of it (or nearly)',
     res.join(', '),
     res.every(x => parseInt(x.split(' ')[1]) <= 10) ? 'PASS' : 'FAIL'
+  );
+}
+
+// α0.4: the eight new effects, each option proven on a colour photo; reroll, the centres, bokeh's mask
+async function effects04(p, shot) {
+  await p.evaluate(() => HXA.App.startOver());
+  await p.setInputFiles('#pick', path.join(PLATES, 'colour_top.jpg'));
+  await p.waitForTimeout(2500);
+  await p.locator('#sec-effects').click();
+  await p.waitForTimeout(2500);
+  const ids = ['halation', 'grain', 'leak', 'bokeh', 'vignette', 'mono', 'rays', 'glitch'];
+  const res = [],
+    cuts = [];
+  for (const id of ids) {
+    await p.locator(`.pick[data-id=${id}]`).click();
+    await p.waitForTimeout(600);
+    const opts = await p.evaluate(() => [...document.querySelectorAll('.dial .word')].map(w => w.textContent.replace(' •', '')));
+    for (const o of opts) {
+      await dialPick(p, o);
+      // a colour option can keep the red channel the same (orange to pink), so it is read on all three channels
+      const hue = o === 'colour' || o === 'tint';
+      await slide(p, 0, 0.12);
+      const b = hue ? await freshAll(p) : await freshPx(p);
+      await slide(p, 0, 0.9);
+      const c = hue ? await freshAll(p) : await freshPx(p);
+      res.push(`${id}.${o} ${(share(b, c) * 100).toFixed(1)}%`);
+      // back to its starting value, so the next option is read from the effect as it opens (a threshold left high
+      // would leave nothing for the colour to tint)
+      await p.evaluate(k => {
+        const e = HXA.Plates.state.effects[HXA.Plates.state.fxSel],
+          q = HXA.DB.effects[e.id].p.find(r => HXA.Terms.name(e.id + '.' + r[0]) === k);
+        if (q) e.v[q[0]] = q[3];
+      }, o);
+      if (process.env.ONLY) console.log('  ', id, o, new Date().toISOString().slice(11, 19));
+    }
+    cuts.push(await cutNow(p));
+    if (id === 'glitch') await shot('28_glitch');
+    await tapText(p, 'cancel');
+    await p.waitForTimeout(400);
+  }
+  log(
+    'every option of the eight new effects',
+    'each slider changes the picture (share of pixels changed between its low and high end)',
+    res.join(', '),
+    res.every(r => parseFloat(r.split(' ')[1]) > 0.1) ? 'PASS' : 'FAIL'
+  );
+  // glitch: reroll gives another glitch with the same settings
+  await p.locator('.pick[data-id=glitch]').click();
+  await p.waitForTimeout(600);
+  const g0 = await freshPx(p),
+    s0 = await p.evaluate(() => HXA.Plates.state.effects[HXA.Plates.state.fxSel].v.seed);
+  await tapText(p, 'reroll');
+  const g1 = await freshPx(p),
+    s1 = await p.evaluate(() => HXA.Plates.state.effects[HXA.Plates.state.fxSel].v.seed);
+  log(
+    'glitch: reroll',
+    'a new random glitch, the same settings',
+    `seed ${s0} -> ${s1}, ${(share(g0, g1) * 100).toFixed(0)}% of pixels moved`,
+    s0 !== s1 && share(g0, g1) > 0.01 ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'apply glitch');
+  // bokeh opens with its mask on and inverted (the oval stays sharp)
+  await p.locator('.pick[data-id=bokeh]').click();
+  await p.waitForTimeout(600);
+  const bm = await p.evaluate(() => {
+    const e = HXA.Plates.state.effects[HXA.Plates.state.fxSel];
+    return e.mask ? [e.mask.on, e.mask.invert] : null;
+  });
+  const mw = await p.locator('#beam .deckRow.actions .word').allTextContents();
+  log(
+    'bokeh: the oval stays sharp',
+    'opens with its mask on and inverted',
+    `mask ${JSON.stringify(bm)}; row ${mw.join(' · ')}`,
+    bm && bm[0] && bm[1] ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'cancel');
+  // vignette and light rays: a centre you drag, its ring on the photo
+  const centres = [];
+  for (const id of ['vignette', 'rays']) {
+    await p.locator(`.pick[data-id=${id}]`).click();
+    await p.waitForTimeout(600);
+    const ring = await p.locator('#over circle').count(),
+      c0 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[HXA.Plates.state.fxSel].centre })),
+      a = await freshPx(p);
+    await drag(p, '#touch', 50, -40);
+    const c1 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[HXA.Plates.state.fxSel].centre })),
+      b = await freshPx(p);
+    centres.push(
+      `${id}: ring ${ring}, centre ${c0.x.toFixed(2)},${c0.y.toFixed(2)} -> ${c1.x.toFixed(2)},${c1.y.toFixed(2)}, ${(share(a, b) * 100).toFixed(0)}% moved`
+    );
+    await tapText(p, 'cancel');
+  }
+  log(
+    'vignette / light rays: drag the centre',
+    'a ring on the photo; dragging it moves the effect',
+    centres.join('; '),
+    centres.every(c => /ring [1-9]/.test(c) && !/-> 0\.50,0\.45/.test(c) && parseInt(c.split(', ').pop()) > 0) ? 'PASS' : 'FAIL'
+  );
+  // the save is the screen with the new effects on
+  for (const id of ['grain', 'halation', 'vignette']) {
+    await p.locator(`.pick[data-id=${id}]`).click();
+    await p.waitForTimeout(500);
+    await tapText(p, 'apply');
+  }
+  await shot('29_effects04');
+  const m = await saveMatch(p);
+  log(
+    'the saved file matches the screen (glitch, grain, halation, vignette)',
+    'the same picture, the same way up, the same glitch roll',
+    `mean difference ${m[0].toFixed(2)} (turned over ${m[1].toFixed(1)})`,
+    m[0] < 4 && m[1] > m[0] * 2 ? 'PASS' : 'FAIL'
+  );
+  const bad = cuts.filter(c => c.cut.length || c.out || c.above);
+  log(
+    'the new effects read whole',
+    'every word whole, every hint inside, every control inside the deck',
+    bad.length ? JSON.stringify(bad) : `${cuts.length} states clean`,
+    bad.length ? 'FAIL' : 'PASS'
   );
 }
 

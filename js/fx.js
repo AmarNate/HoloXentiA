@@ -34,6 +34,10 @@ uniform int u_invert;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 pic(vec2 uv) { return texture(u_src, uv).rgb; }
+vec3 hue(float h) {           // a full colour from its hue in degrees
+  vec3 k = mod(vec3(5.0, 3.0, 1.0) + h / 60.0, 6.0);
+  return 1.0 - max(vec3(0.0), min(min(k, 4.0 - k), vec3(1.0)));
+}
 float maskAt(vec2 uv) {
   vec2 p = (uv - u_mask.xy) * u_frame;
   float r = min(u_mask.z, u_mask.w);
@@ -127,6 +131,127 @@ void main() {
   finish(clamp(c + (c - blur) * u_a.x, mn, mx));
 }`,
 
+    // ── α0.4 ──
+
+    // halation, pass 1: only what is bright enough to bounce back through the film
+    halPick: `
+void main() {
+  vec3 c = pic(v_uv);
+  o = vec4(c * smoothstep(u_a.z, u_a.z + 0.15, luma(c)), 1.0);
+}`,
+
+    // halation, pass 3: the bounce comes back red-orange round the bright edges, screened on
+    halAdd: `
+uniform sampler2D u_glow;
+void main() {
+  float g = luma(texture(u_glow, v_uv).rgb) * u_a.x;
+  vec3 add = clamp(vec3(1.0, 0.3, 0.12) * g * 2.4, 0.0, 1.0);
+  finish(1.0 - (1.0 - pic(v_uv)) * (1.0 - add));
+}`,
+
+    // grain: soft value noise at its own size, strongest in the middle tones (where film shows it)
+    grain: `
+float vnoise(vec2 p, float k) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i + k), hash(i + vec2(1.0, 0.0) + k), f.x), mix(hash(i + vec2(0.0, 1.0) + k), hash(i + 1.0 + k), f.x), f.y);
+}
+void main() {
+  vec3 c = pic(v_uv);
+  vec2 p = v_uv * u_frame / (u_a.y * u_k); // always in proportion to the picture, so the save matches the screen
+  float n = vnoise(p, 0.0) - 0.5;
+  vec3 nc = vec3(vnoise(p, 17.0), vnoise(p, 41.0), vnoise(p, 73.0)) - 0.5;
+  vec3 g = mix(vec3(n), nc, u_a.z);
+  float w = max(1.0 - abs(luma(c) - 0.5) * 1.3, 0.25);
+  finish(c + g * u_a.x * 0.42 * w);
+}`,
+
+    // light leak: a warm burn coming in from one edge, a hot core and a streak along it, screened on
+    leak: `
+void main() {
+  vec3 c = pic(v_uv);
+  float a = radians(u_a.y);
+  vec2 asp = vec2(u_frame.x / u_frame.y, 1.0);
+  vec2 dir = vec2(cos(a), sin(a));
+  vec2 d = (v_uv - (vec2(0.5) + dir * 0.72)) * asp;
+  float r = length(d), sp = max(u_a.z, 0.05);
+  float m = exp(-r * r / (sp * sp * 0.45));
+  float across = dot(d, vec2(-dir.y, dir.x));
+  float streak = exp(-across * across / (0.01 * sp)) * exp(-r / (sp * 1.4)) * 0.55;
+  vec3 L = hue(u_a.x) * (m + streak) * u_a.w * 1.3 + vec3(1.0, 0.95, 0.85) * pow(m, 3.0) * u_a.w * 0.4;
+  finish(1.0 - (1.0 - c) * (1.0 - clamp(L, 0.0, 1.0)));
+}`,
+
+    // bokeh: a disc of light gathered round each pixel; bright points weigh more, so they bloom into round discs
+    bokeh: `
+void main() {
+  vec2 px = 1.0 / u_frame;
+  float rad = u_a.x * u_k, j = hash(v_uv * u_frame) * 6.2832;
+  vec3 sum = vec3(0.0);
+  float wt = 0.0;
+  for (int i = 0; i < 56; i++) {
+    float t = (float(i) + 0.5) / 56.0, r = sqrt(t) * rad, th = float(i) * 2.39996 + j;
+    vec3 s = pic(v_uv + vec2(cos(th), sin(th)) * r * px);
+    float w = 1.0 + u_a.y * 10.0 * pow(luma(s), 4.0);
+    sum += s * w;
+    wt += w;
+  }
+  finish(sum / wt);
+}`,
+
+    // vignette: the edges fall darker (or lighter below zero) round a centre he drags
+    vignette: `
+void main() {
+  vec3 c = pic(v_uv);
+  float r = length(v_uv - u_b.xy) * 1.4142;
+  float soft = max(u_a.z, 0.02), size = u_a.y;
+  float m = smoothstep(size - soft * 0.5, size + soft * 0.7, r);
+  finish(u_a.x >= 0.0 ? c * (1.0 - m * u_a.x) : mix(c, vec3(1.0), m * -u_a.x * 0.8));
+}`,
+
+    // mono: black and white with its own contrast, a colour washed through the middle tones
+    mono: `
+void main() {
+  vec3 c = pic(v_uv);
+  float L = dot(c, vec3(0.3, 0.59, 0.11));
+  L = clamp(0.5 + (L - 0.5) * (1.0 + u_a.x), 0.0, 1.0);
+  vec3 t = hue(u_a.y);
+  vec3 m = vec3(L) + (t - vec3(luma(t))) * u_a.z * 0.55 * (1.0 - abs(L - 0.5));
+  finish(mix(c, m, u_a.w));
+}`,
+
+    // light rays: light gathered back along the line to the point he drags, only from what is bright, screened on
+    rays: `
+void main() {
+  vec2 d = v_uv - u_b.xy;
+  float j = hash(v_uv * u_frame);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 48; i++) {
+    float t = (float(i) + j) / 48.0;
+    vec3 s = pic(v_uv - d * t * u_a.x);
+    float b = max(luma(s) - u_a.z, 0.0) / (1.0 - u_a.z + 0.001);
+    sum += s * b * (1.0 - t);
+  }
+  // rolled off softly instead of clipped, so the rays keep their colour and never burn to white
+  vec3 L = (1.0 - exp(-sum / 48.0 * u_a.y * 6.0)) * mix(vec3(1.0), hue(u_a.w), 0.6);
+  finish(1.0 - (1.0 - pic(v_uv)) * (1.0 - L));
+}`,
+
+    // glitch: rows of two sizes break by the seed and slide sideways; red and cyan tear along them; scanlines over all
+    glitch: `
+void main() {
+  float seed = u_b.x;
+  float row = floor(v_uv.y * 42.0), big = floor(v_uv.y * 9.0);
+  float hit = max(step(1.0 - u_a.x * 0.55, hash(vec2(row, seed))), step(1.0 - u_a.x * 0.3, hash(vec2(big, seed + 3.7))));
+  float sh = (hash(vec2(row + big * 7.0, seed + 1.3)) - 0.5) * 2.0 * u_a.y * u_k / u_frame.x * hit;
+  vec2 uv = vec2(v_uv.x + sh, v_uv.y);
+  float tear = u_a.z * u_k / u_frame.x * (0.25 + hit);
+  vec3 col = vec3(pic(uv + vec2(tear, 0.0)).r, pic(uv - vec2(tear, 0.0)).gb);
+  float y = v_uv.y * u_frame.y / max(u_k * 3.0, 1.0);
+  col *= 1.0 - u_a.w * 0.35 * (0.5 + 0.5 * sin(y * 3.14159));
+  finish(col);
+}`,
+
     // glow, pass 1: only the chosen colours, only where they are bright
     glowPick: `
 vec3 hsv(vec3 c) {
@@ -191,6 +316,14 @@ void main() {
     if (e.id === 'vibrance') return [at(0) / 100, 0, 0, 0];
     if (e.id === 'motion') return [at(0), at(1), at(2), at(3) / 100];
     if (e.id === 'sharpen') return [at(0) / 100, at(1) / 10, 0, 0];
+    if (e.id === 'halation') return [at(0) / 100, at(1), at(2) / 100, 0];
+    if (e.id === 'grain') return [at(0) / 100, at(1), at(2) / 100, 0];
+    if (e.id === 'leak') return [at(0), at(1), at(2) / 100, at(3) / 100];
+    if (e.id === 'bokeh') return [at(0), at(1) / 100, 0, 0];
+    if (e.id === 'vignette') return [at(0) / 100, at(1) / 100, at(2) / 100, 0];
+    if (e.id === 'mono') return [at(1) / 100, at(2), at(3) / 100, at(0) / 100];
+    if (e.id === 'rays') return [at(0) / 100, at(1) / 100, at(2) / 100, at(3)];
+    if (e.id === 'glitch') return [at(0) / 100, at(1), at(2), at(3) / 100];
     return [at(0), at(1), 0, 0];
   }
 
@@ -234,8 +367,10 @@ void main() {
     const gl = ctx.gl,
       a = values(e),
       mask = e.mask && e.mask.on ? e.mask : null;
+    if (e.id === 'halation') return halation(ctx, e, a, from, to, mask);
     if (e.id !== 'glow') {
-      const b = e.id === 'zoom' ? [e.centre.x, 1 - e.centre.y, 0, 0] : null;
+      // a centre he drags (zoom blur, vignette, light rays), or the glitch's seed
+      const b = DB.effects[e.id].centre ? [e.centre.x, 1 - e.centre.y, 0, 0] : e.id === 'glitch' ? [e.v.seed, 0, 0, 0] : null;
       bind(ctx, progs[e.id], from, to, a, b, mask);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return;
@@ -252,6 +387,25 @@ void main() {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, smallA.tex);
     gl.uniform1i(progs.glowAdd.u.u_glow, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  // halation: pick the bright, blur it small (as glow does), add it back red-orange
+  function halation(ctx, e, a, from, to, mask) {
+    const gl = ctx.gl;
+    small(ctx, to.w, to.h);
+    bind(ctx, progs.halPick, from, smallA, a);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const r = (a[1] * Math.min(to.w, to.h)) / 1080 / 4;
+    bind(ctx, progs.blur, smallA, smallB, [r, 0, 0, 0], [1, 0, 0, 0]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    bind(ctx, progs.blur, smallB, smallA, [r, 0, 0, 0], [0, 1, 0, 0]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    bind(ctx, progs.halAdd, from, to, a, null, mask);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, smallA.tex);
+    gl.uniform1i(progs.halAdd.u.u_glow, 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
   }

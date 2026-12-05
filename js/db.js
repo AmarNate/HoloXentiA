@@ -5,7 +5,7 @@
 window.HXA = window.HXA || {};
 
 HXA.DB = {
-  version: 'α0.3',
+  version: 'α0.4',
   stage: { width: 402, height: 874 },
   // the X, measured from the bottom of the screen; the beam and every row hang off it
   x: { fromBottom: 58 },
@@ -94,9 +94,94 @@ HXA.DB = {
         ['amount', 0, 200, 60, '%'],
         ['radius', 5, 30, 10, 'x']
       ]
+    },
+    // α0.4
+    // halation: the film's red glow round bright edges (light bouncing back through the emulsion)
+    halation: {
+      p: [
+        ['amount', 0, 200, 110, '%'],
+        ['size', 4, 80, 24, 'px'],
+        ['threshold', 30, 95, 48, '%']
+      ]
+    },
+    grain: {
+      p: [
+        ['amount', 0, 100, 35, '%'],
+        ['size', 1, 4, 1.4, 'x'],
+        ['colour', 0, 100, 0, '%']
+      ]
+    },
+    // light leak: drawn light coming in from an edge (no outside pictures)
+    leak: {
+      p: [
+        ['colour', 0, 360, 22, 'hue'],
+        ['edge', 0, 360, 135, 'deg'],
+        ['spread', 10, 100, 55, '%'],
+        ['strength', 0, 100, 65, '%']
+      ]
+    },
+    // bokeh: lens blur with round light discs; it opens with its mask on, inverted, so the oval stays sharp
+    bokeh: {
+      p: [
+        ['blur', 0, 60, 22, 'px'],
+        ['discs', 0, 100, 60, '%']
+      ],
+      maskInside: true
+    },
+    vignette: {
+      p: [
+        ['amount', -100, 100, 55, '%'],
+        ['size', 10, 100, 62, '%'],
+        ['soft', 0, 100, 55, '%']
+      ],
+      centre: true
+    },
+    mono: {
+      p: [
+        ['amount', 0, 100, 100, '%'],
+        ['contrast', -50, 50, 12, '%'],
+        ['tint', 0, 360, 35, 'hue'],
+        ['tone', 0, 100, 12, '%']
+      ]
+    },
+    // light rays: light streaming from a point you drag, through whatever is bright
+    rays: {
+      p: [
+        ['length', 0, 100, 55, '%'],
+        ['strength', 0, 200, 100, '%'],
+        ['threshold', 30, 95, 45, '%'],
+        ['colour', 0, 360, 40, 'hue']
+      ],
+      centre: true
+    },
+    // glitch: sliced bands pushed sideways, colour tears along them, scanlines; the seed is rolled, never slid
+    glitch: {
+      p: [
+        ['bands', 0, 100, 45, '%'],
+        ['shift', 0, 120, 38, 'px'],
+        ['tears', 0, 40, 10, 'px'],
+        ['scanlines', 0, 100, 30, '%'],
+        ['seed', 0, 9999, 1, 'seed']
+      ]
     }
   },
-  effectOrder: ['rgbsplit', 'glow', 'zoom', 'motion', 'fade', 'vibrance', 'sharpen'],
+  effectOrder: [
+    'rgbsplit',
+    'glow',
+    'zoom',
+    'motion',
+    'fade',
+    'vibrance',
+    'sharpen',
+    'halation',
+    'grain',
+    'leak',
+    'bokeh',
+    'vignette',
+    'mono',
+    'rays',
+    'glitch'
+  ],
   // the option a look's strength turns down to nothing, per effect (0 % strength = the effect's zero)
   strengthOf: {
     rgbsplit: 'distance',
@@ -105,7 +190,15 @@ HXA.DB = {
     motion: 'length',
     fade: 'amount',
     vibrance: 'amount',
-    sharpen: 'amount'
+    sharpen: 'amount',
+    halation: 'amount',
+    grain: 'amount',
+    leak: 'strength',
+    bokeh: 'blur',
+    vignette: 'amount',
+    mono: 'amount',
+    rays: 'strength',
+    glitch: ['shift', 'tears', 'scanlines']
   },
 
   // adjust (α0.3): live, no apply (his ruling, 5 Dec 2026: apply is for effects). p: [id, min, max, default, unit]

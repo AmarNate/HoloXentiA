@@ -1,5 +1,18 @@
 # HXA · changelog
 
+## α0.4 · 5 Dec 2026 · eight effects, H · X · A everywhere, the hologram that shines
+
+**Asked:** the rest of the effects (halation, grain, light leak, bokeh, vignette, mono, directional light, seeded glitch). Card: bokeh keeps the oval mask sharp; glitch = sliced shifted bands + colour tears + scanlines with a reroll; light as rays through the bright parts from a point you drag. Boards approved. Then, from his phone: "we didn't address the rest of the Xs. The landing page and icon (also X is not centered)"; "X is white, doesn't read like a hologram"; "up the vibrancy a bit and some shine, it's a hologram bestieee, we want the bling bling".
+
+**Done:**
+- Eight new effects on the picks strip (15 in all), each tried first like the rest: **halation** (red glow round bright edges), **grain** (soft, strongest in the middle tones, grey or colour), **light leak** (drawn by the app: colour, edge, spread, strength), **bokeh** (lens blur with round light discs; opens with its oval mask on and inverted so the oval stays sharp), **vignette** (darker or lighter edges round a centre you drag), **mono** (black and white with amount, contrast, a tint and its tone), **light rays** (from a point you drag, through whatever is bright, starting on your photo's own light), **glitch** (bands, shift, tears, scanlines, and reroll for a new random one; the roll is kept, so the save is what you saw).
+- **H · X · A** on the landing page and the icon: an H and an A either side of the X, in the same split hologram.
+- **The hologram reads as light now:** a see-through body you can see the spotlight through, lit red and cyan edges with a soft wide glow, scanlines running through it, and five glints where it catches the spotlight.
+- **The icon** is drawn by the app's own code (tools/make_icon.js), the X dead centre of its square.
+- The manual: a page per new effect; the effects page describes the picks.
+
+**Review fixes:** a look's strength now turns mono and glitch fully off at 0 % (mono got an amount; glitch scales shift, tears and scanlines); grain stays in proportion at every render size (the save matches the screen on any phone); the vignette starts on the middle.
+
 ## α0.3 · 5 Dec 2026 · adjust, dodge & burn, looks, H · X · A
 
 **Asked:** the α0.3 drop (adjust: light, colour with grading, detail, frame/crop; dodge & burn; looks). Card answers: dodge & burn inside adjust; a look holds everything (adjust + effects), built-in plus his own; frame/crop in adjust with save's guide on top. Curves: "I never used that tbh", so left out (Claude's call). Boards approved, all four. Then: "small faint H and A next to X, don't want no beef with X", as capital H, the X, capital A.

@@ -369,7 +369,11 @@ window.HXA = window.HXA || {};
   // a new effect; glow starts on your photo's own light, so it shines the moment it lands; then pick any colour
   function makeEffect(id) {
     const e = HXA.FX.make(id);
-    if (id === 'glow' && P.state.colour) e.v.colour = hueOf(P.state.colour.beam);
+    if ((id === 'glow' || id === 'rays') && P.state.colour) e.v.colour = hueOf(P.state.colour.beam);
+    // bokeh opens with its mask on, inverted: the oval stays sharp, the rest goes soft (his pick, 5 Dec 2026)
+    if (DB.effects[id].maskInside) e.mask = Object.assign(P.newMask(), { invert: true });
+    if (id === 'glitch') e.v.seed = 1 + Math.floor(Math.random() * 9998);
+    if (id === 'vignette') e.centre = { x: 0.5, y: 0.5 }; // the vignette starts on the middle of the picture
     return e;
   }
 
@@ -421,6 +425,16 @@ window.HXA = window.HXA || {};
     e.v[k] = unit === 'x' && k === 'echoes' ? Math.round(v) : v;
     const line = $('valueLine');
     if (line) line.textContent = HXA.Beam.shown(e.v[k], unit);
+    HXA.Compositor.request();
+  }
+
+  // a new random glitch: the same options, another roll
+  function reroll() {
+    const e = P.state.effects[P.state.fxSel];
+    if (!e || e.id !== 'glitch') return;
+    let n = e.v.seed;
+    while (n === e.v.seed) n = 1 + Math.floor(Math.random() * 9998);
+    e.v.seed = n;
     HXA.Compositor.request();
   }
 
@@ -773,7 +787,8 @@ window.HXA = window.HXA || {};
       const c = JSON.parse(JSON.stringify(e)),
         sk = DB.strengthOf[c.id];
       delete c.trial;
-      if (sk) c.v[sk] = e.v[sk] * k;
+      // an effect's strength may live in more than one option (glitch: shift, tears and scanlines)
+      [].concat(sk || []).forEach(key => (c.v[key] = e.v[key] * k));
       return c;
     });
     return { adj, effects };
@@ -944,6 +959,7 @@ window.HXA = window.HXA || {};
     selectEffect,
     setEffectParam,
     setEffectValue,
+    reroll,
     effectAction,
     maskOwner,
     openMask,
