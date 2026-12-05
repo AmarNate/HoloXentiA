@@ -299,11 +299,21 @@ button:disabled {
   outline-color: rgba(var(--beam), 0.6);
 }
 
+/* being tried: a dashed frame, no number yet; apply makes it solid */
+.pick.trial canvas {
+  opacity: 1;
+  outline: 1.5px dashed var(--core);
+}
+
 .pick.sel canvas {
   outline: 1.5px solid var(--core);
   box-shadow:
     0 0 8px rgba(var(--beam), 0.9),
     0 0 18px rgba(var(--beam), 0.45);
+}
+
+.pick.trial.sel canvas {
+  outline-style: dashed;
 }
 
 .pick .name {

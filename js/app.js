@@ -175,6 +175,8 @@ window.HXA = window.HXA || {};
     const st = P.state,
       was = st.mode;
     if (!st.plates.length) return;
+    // a trial is kept only by apply: leaving its section throws it away (his ruling, 5 Dec 2026)
+    if (st.trial && !(st.trial.kind === 'effect' && m === 'effects') && !(st.trial.kind === 'mask' && m === 'mask')) dropTrial();
     if (m !== 'save') HXA.Export.clear();
     if (SECTION[m]) lastSection = SECTION[m];
     if (m === 'effects' && was !== 'effects') shots = null;
@@ -184,7 +186,6 @@ window.HXA = window.HXA || {};
     if (was === 'closed' && m !== 'closed') bloom();
   }
 
-  // the beam flickers into place when the tools bloom from the X
   // the deck fades up out of the X when the tools open
   function bloom() {
     ['beam', 'deckShade', 'deckLight'].forEach(id => {
@@ -233,6 +234,7 @@ window.HXA = window.HXA || {};
   // a layer without a mask has nothing to show in the mask rows, so selecting it returns to the layers
   function select(i) {
     const st = P.state;
+    if (st.trial) dropTrial();
     st.sel = i;
     if (st.mode === 'mask' && st.maskOf === 'layer' && !st.plates[i].mask) st.mode = 'layers';
     changed(st.mode === 'mask' ? 'picture' : 'rows');
@@ -275,18 +277,55 @@ window.HXA = window.HXA || {};
 
   // ── 3b. effects ─────────────────────────────────────────────────
 
-  function addEffect(id) {
+  // a pick tapped: the effect goes on as a trial (on the picture, every slider live); apply keeps it, cancel or
+  // leaving throws it away; another pick tapped while trying swaps the trial
+  function tryEffect(id) {
     const st = P.state;
+    if (st.trial) dropTrial();
     if (st.effects.length >= DB.limits.effects) {
       note('four effects for now');
       setTimeout(() => note(''), 2000);
       return;
     }
-    st.effects.push(makeEffect(id));
+    const e = makeEffect(id);
+    e.trial = true;
+    st.trial = { kind: 'effect', e, sel: st.fxSel };
+    st.effects.push(e);
     st.fxSel = st.effects.length - 1;
-    shots = null;
     setMode('effects');
     changed('picture');
+  }
+
+  // apply: the trial joins the stack (an effect gets its number; a mask stays as it is now)
+  function applyTrial() {
+    const st = P.state,
+      t = st.trial;
+    if (!t) return;
+    st.trial = null;
+    if (t.kind === 'effect') {
+      delete t.e.trial;
+      shots = null;
+      changed('picture');
+    } else closeMask();
+  }
+
+  // cancel, or leaving without apply: the picture goes back exactly as it was
+  function dropTrial() {
+    const st = P.state,
+      t = st.trial;
+    if (!t) return;
+    st.trial = null;
+    if (t.kind === 'effect') {
+      st.effects.splice(st.effects.indexOf(t.e), 1);
+      st.fxSel = Math.max(0, Math.min(t.sel, st.effects.length - 1));
+    } else t.owner.mask = t.before;
+    changed('picture');
+  }
+
+  function cancelTrial() {
+    const t = P.state.trial;
+    dropTrial();
+    if (t && t.kind === 'mask') closeMask();
   }
 
   // a new effect; glow starts on your photo's own light, so it shines the moment it lands; then pick any colour
@@ -322,6 +361,11 @@ window.HXA = window.HXA || {};
 
   function selectEffect(i) {
     const st = P.state;
+    if (st.trial) {
+      const t = st.effects[i];
+      dropTrial();
+      i = Math.max(0, st.effects.indexOf(t));
+    }
     st.fxSel = i;
     if (st.mode === 'mask' && st.maskOf === 'effect' && !st.effects[i].mask) st.mode = 'effects';
     changed('picture');
@@ -374,9 +418,29 @@ window.HXA = window.HXA || {};
     const st = P.state;
     st.maskOf = kind;
     const o = maskOwner();
+    st.trial = { kind: 'mask', owner: o, before: o.mask ? { ...o.mask } : null };
     if (!o.mask) o.mask = P.newMask();
-    o.mask.on = true;
     setMode('mask');
+  }
+
+  // on or off without losing the oval: off, the layer or effect shows everywhere again
+  function setMaskOn(on) {
+    maskOwner().mask.on = on;
+    changed('picture');
+  }
+
+  // held: the picture without the mask, for a moment; released: as it was
+  let peekWas = null;
+  function peekMask(held) {
+    const m = maskOwner().mask;
+    if (held) {
+      peekWas = m.on;
+      m.on = false;
+    } else if (peekWas !== null) {
+      m.on = peekWas;
+      peekWas = null;
+    }
+    HXA.Compositor.request();
   }
 
   function closeMask() {
@@ -405,6 +469,7 @@ window.HXA = window.HXA || {};
 
   function removeShutter() {
     maskOwner().mask = null;
+    P.state.trial = null;
     closeMask();
   }
 
@@ -455,7 +520,7 @@ window.HXA = window.HXA || {};
 
   function back() {
     const st = P.state;
-    if (st.mode === 'mask') return closeMask();
+    if (st.mode === 'mask') return cancelTrial();
     if (st.mode !== 'closed') {
       setMode('closed');
       return;
@@ -476,7 +541,7 @@ window.HXA = window.HXA || {};
 
   function startOver() {
     while (P.state.plates.length) P.removePlate(P.state.plates.length - 1);
-    Object.assign(P.state, { sel: 0, effects: [], fxSel: 0, mode: 'closed', colour: null, crop: { x: 0.5, y: 0.5 } });
+    Object.assign(P.state, { sel: 0, effects: [], fxSel: 0, trial: null, mode: 'closed', colour: null, crop: { x: 0.5, y: 0.5 } });
     lastSection = 'layers';
     backArmed = 0;
     HXA.Export.clear();
@@ -500,7 +565,9 @@ window.HXA = window.HXA || {};
     addPlates,
     startOver,
     previews,
-    addEffect,
+    tryEffect,
+    applyTrial,
+    cancelTrial,
     selectEffect,
     setEffectParam,
     setEffectValue,
@@ -508,6 +575,8 @@ window.HXA = window.HXA || {};
     maskOwner,
     openMask,
     closeMask,
+    setMaskOn,
+    peekMask,
     setShutterParam,
     setShutter,
     toggleInvert,

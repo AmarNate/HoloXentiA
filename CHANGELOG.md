@@ -1,5 +1,14 @@
 # HXA · changelog
 
+## α0.2c · 5 Dec 2026 · try, then apply
+
+**Asked:** the mask was unclear ("I see the circle and black and adjusting but I'm not sure where that goes"; "there's no apply button so I'm not sure if it's on"); "apply could also transfer to effects, because maybe I just wanna test out without applying". Ruled: leaving without apply throws the trial away, like PicsArt.
+
+**Done:**
+- Effects: tapping a pick tries it on your picture (dashed frame, no number), every slider live. apply keeps it (solid frame, its number); cancel puts the picture back exactly; tapping another pick swaps the trial; leaving the effects throws it away.
+- Masks: opening one is a trial too. apply keeps it as it is now; cancel (or back, or leaving) puts it back exactly as it was. The line under the slider says what it is doing: "glow shows only inside the oval" / "…outside" / "mask off: glow shows everywhere". on / off switch it without losing the oval; invert sits with them; hold "hold to compare" to see the picture without it. The word on the layer or effect says mask · on, mask · inv or mask · off.
+- The manual's mask page says all of this.
+
 ## α0.2b · 5 Dec 2026 · picks, glass, his split, the home scene
 
 **Asked:** "options blend with the background"; effects "packaged as picks ... select which one you want in a strip" (his PicsArt screenshot as the idea, not the look); a little fade when the deck pops up; THEE rgb split (his 3 Dec 2022 portrait); the home screen and icon as a spotlight from above onto a static hologram with a glitch over it, magenta-red meeting blue meeting teal. All approved on the sheets ("Love it!").

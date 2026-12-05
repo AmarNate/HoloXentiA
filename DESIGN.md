@@ -64,6 +64,10 @@ One pattern in every section, learned once:
 - **Smoked glass** under the deck's light: 38 % black at its top edge, 62 % a fifth of the way down, 74 % at the X. The words read on any picture; the picture still shows through; pulled down, it is gone.
 - **The picks** (effects): a strip of 50 x 50 previews of your own picture with each effect, the name in small lamps under each. Lit: in your stack, with its number (the order the light passes through). Bright frame: the one you are working on.
 
+## Try, then apply
+
+An effect from the picks and an opened mask are trials: on the picture straight away, every control live, kept only by **apply**. **cancel**, back, or leaving the section puts the picture back exactly as it was. A tried pick wears a dashed frame and no number; applied, the frame is solid and numbered.
+
 ## The home scene
 
 Before a photo: a spotlight from above (a hot point at its source, a focused cone, a pool on the floor) onto the X as a static hologram, split red against cyan with a violet core, a magenta seam, a few slices shifted sideways and scanlines; HoloXentiA under it in the same split, held tight enough to read. The app icon is the same scene, square. Colours fixed (his split), not read from a photo: there is no photo yet.

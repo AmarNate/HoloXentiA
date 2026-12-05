@@ -417,15 +417,54 @@ async function mask(p, shot) {
     c1.cx < c0.cx && c1.cy > c0.cy ? 'PASS' : 'FAIL'
   );
   await shot('05_mask_moved');
-  await tapText(p, '‹ back');
+  const withMask = await grab(p);
+  await tapText(p, 'off');
+  const offPic = await grab(p),
+    offHint = await p.locator('#hintLine').textContent();
+  await tapText(p, 'on');
+  const onAgain = await grab(p);
+  log(
+    'mask on / off',
+    'off: the layer shows everywhere, the oval kept; on: back as it was',
+    `off changed ${changedPx(withMask, offPic)} px ("${offHint}"), on again differs by ${changedPx(withMask, onAgain)} px`,
+    changedPx(withMask, offPic) > 500 && changedPx(withMask, onAgain) === 0 ? 'PASS' : 'FAIL'
+  );
+  const cmp = await p.locator('#beam button', { hasText: 'hold to compare' }).boundingBox();
+  await p.mouse.move(cmp.x + cmp.width / 2, cmp.y + cmp.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(400);
+  const held = await grab(p);
+  await p.mouse.up();
+  await p.waitForTimeout(400);
+  const released = await grab(p);
+  log(
+    'hold to compare',
+    'held: the picture without the mask; let go: with it again',
+    `held matches mask-off ${changedPx(offPic, held) === 0}, released matches mask-on ${changedPx(withMask, released) === 0}`,
+    changedPx(offPic, held) === 0 && changedPx(withMask, released) === 0 ? 'PASS' : 'FAIL'
+  );
+  const hintOn = await p.locator('#hintLine').textContent();
+  log(
+    'the mask says what it is on',
+    'the hint names the layer and inside / outside',
+    `"${hintOn}"`,
+    /layer 3 shows only (in|out)side the oval/.test(hintOn) ? 'PASS' : 'FAIL'
+  );
+  await tapText(p, 'apply');
   const back = await p.evaluate(() => HXA.Plates.state.mode);
-  log('‹ back (mask open)', 'back to the layer', `mode ${back}`, back === 'layers' ? 'PASS' : 'FAIL');
+  log('apply (mask open)', 'back to the layer, the mask stays', `mode ${back}`, back === 'layers' ? 'PASS' : 'FAIL');
+  const kept = await p.evaluate(() => JSON.stringify(HXA.Plates.state.plates[2].mask));
+  const before = await grab(p);
   await tapText(p, 'mask');
-  await p.locator('#beam button', { hasText: 'tendrils' }).first().click();
-  await settle(p);
-  const m2 = await p.evaluate(() => HXA.Plates.state.mode);
-  log('tap a layer with no mask (mask open)', 'selects it, back to the layers', `mode ${m2}`, m2 === 'layers' ? 'PASS' : 'FAIL');
-  await tapText(p, 'layer 3');
+  await tapText(p, 'invert');
+  await tapText(p, 'cancel');
+  const after = await p.evaluate(() => [JSON.stringify(HXA.Plates.state.plates[2].mask), HXA.Plates.state.mode]);
+  log(
+    'cancel (mask open)',
+    'the mask goes back exactly as it was, and so does the picture',
+    `mask same ${after[0] === kept}, picture differs by ${changedPx(before, await grab(p))} px, mode ${after[1]}`,
+    after[0] === kept && changedPx(before, await grab(p)) === 0 && after[1] === 'layers' ? 'PASS' : 'FAIL'
+  );
   await tapText(p, 'mask');
   await tapText(p, 'remove mask');
   const asked = await p.locator('#beam button', { hasText: 'sure?' }).count();
@@ -465,6 +504,7 @@ async function effects(p, shot) {
   await shot('06a_picks');
   const none = await grab(p);
   const seen = [];
+  let restored = 0;
   for (const id of ids) {
     await p.locator(`.pick[data-id=${id}]`).click();
     await settle(p);
@@ -472,14 +512,29 @@ async function effects(p, shot) {
     const g = await grab(p),
       d = (100 * changedPx(none, g)) / g.length;
     seen.push(`${id} ${d.toFixed(1)}%`);
-    await tapText(p, 'remove');
-    await tapText(p, 'sure?');
+    await tapText(p, 'cancel');
+    await p.waitForTimeout(300);
+    restored += changedPx(none, await grab(p));
   }
+  const left = await p.evaluate(() => HXA.Plates.state.effects.length);
   log(
-    'tap each pick',
-    'adds that effect, which changes the picture (defaults, % of pixels); remove takes it off',
-    seen.join(', '),
-    seen.every(x => parseFloat(x.split(' ')[1]) > 1) ? 'PASS' : 'FAIL'
+    'tap each pick, then cancel',
+    'the effect is tried on the picture (defaults, % of pixels); cancel puts the picture back exactly',
+    `${seen.join(', ')}; after cancels ${restored} px differ, ${left} in the stack`,
+    seen.every(x => parseFloat(x.split(' ')[1]) > 1) && restored === 0 && left === 0 ? 'PASS' : 'FAIL'
+  );
+  await p.locator('.pick[data-id=fade]').click();
+  await settle(p);
+  await p.click('#sec-layers');
+  await settle(p);
+  await p.click('#sec-effects');
+  await settle(p);
+  const dropped = await p.evaluate(() => [HXA.Plates.state.effects.length, HXA.Plates.state.trial]);
+  log(
+    'leave while trying',
+    'the trial is thrown away (only apply keeps it)',
+    `${dropped[0]} in the stack, trial ${dropped[1]}`,
+    dropped[0] === 0 && !dropped[1] ? 'PASS' : 'FAIL'
   );
   await effectOptions(p, shot, await picture(p));
 }
@@ -487,6 +542,17 @@ async function effects(p, shot) {
 async function effectOptions(p, shot, none) {
   await p.locator('.pick[data-id=glow]').click();
   await settle(p);
+  await tapText(p, 'apply glow');
+  const applied = await p.evaluate(() => [
+    HXA.Plates.state.effects.length,
+    document.querySelector('.pick[data-id=glow] .order')?.textContent
+  ]);
+  log(
+    'apply',
+    'the tried effect joins the stack with its number',
+    `${applied[0]} in the stack, number ${applied[1]}`,
+    applied[0] === 1 && applied[1] === '1' ? 'PASS' : 'FAIL'
+  );
   const a = await picture(p);
   await dialTo(p, 'range');
   const t = await p.locator('#beam .track').boundingBox();
@@ -511,6 +577,7 @@ async function effectOptions(p, shot, none) {
   await tapText(p, 'show');
   await p.locator('.pick[data-id=zoom]').click();
   await settle(p);
+  await tapText(p, 'apply zoom blur');
   await shot('06b_zoom');
   const z0 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[1].centre })),
     ring = await p.locator('#over circle').count();
@@ -548,7 +615,7 @@ async function effectOptions(p, shot, none) {
     mo.join() === 'mask,effect' && diff(m0, m1) > 0.3 ? 'PASS' : 'FAIL'
   );
   await shot('06c_effect_mask');
-  await tapText(p, '‹ back');
+  await tapText(p, 'apply');
   const inSave = await p.evaluate(async () => {
     const C = HXA.Compositor,
       read = async () => {
@@ -651,7 +718,7 @@ async function readable(p, shot) {
   await look('effects');
   await tapText(p, 'mask');
   await look('mask');
-  await tapText(p, '‹ back');
+  await tapText(p, 'apply');
   await p.locator('#save').click();
   await settle(p);
   await look('save');

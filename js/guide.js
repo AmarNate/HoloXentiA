@@ -42,7 +42,7 @@ window.HXA = window.HXA || {};
     [
       'mask',
       'An oval on the photo. The layer or effect it sits on shows only inside it, fading out across the feather.',
-      'Tap mask on a layer or an effect. The oval shows as thin dashed lines; drag on the photo to move it. size and feather are on the dial. invert flips it, so it shows everywhere except inside the oval: that is how you keep an effect off a face. ‹ goes back; remove mask asks once more.',
+      'Tap mask on a layer or an effect. It works the moment it appears, there is nothing to apply: the line under the slider says what it is doing (glow shows only inside the oval). The oval shows as thin dashed lines; drag on the photo to move it. size and feather are on the dial. invert flips it, so it shows everywhere except inside the oval: that is how you keep an effect off a face. on and off switch it without losing the oval; hold compare to see the picture without it. done takes you back and the mask stays; the word mask on the layer or effect then says mask · on, mask · inv or mask · off. remove mask asks once more.',
       'So an effect can live where you want it and nowhere else.'
     ],
     [

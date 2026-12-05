@@ -319,7 +319,7 @@ window.HXA = window.HXA || {};
       acts = [];
     if (st.plates.length < DB.limits.plates) acts.push({ text: '+ layer', tap: () => HXA.App.addPlates(), label: 'Add a layer' });
     acts.push({
-      text: m ? (m.invert ? 'mask · inv' : 'mask · on') : 'mask',
+      text: maskWord(m),
       tap: () => HXA.App.openMask('layer'),
       label: 'Mask on this layer'
     });
@@ -332,6 +332,13 @@ window.HXA = window.HXA || {};
       acts.push(sure('remove', p, () => HXA.App.plateAction(st.sel, 'remove'), 'Remove this layer'));
     } else if (st.plates.length === 1) acts.push(sure('new photo', 'restart', () => HXA.App.startOver(), 'Start over with a new photo'));
     row(DB.rows.actions, acts, 'actions');
+  }
+
+  // the mask's word on a layer or an effect says its state: none yet, on, inverted, or off
+  function maskWord(m) {
+    if (!m) return 'mask';
+    if (!m.on) return 'mask · off';
+    return m.invert ? 'mask · inv' : 'mask · on';
   }
 
   // the hold menu's actions, as plain words where the dial sits
@@ -347,25 +354,6 @@ window.HXA = window.HXA || {};
   }
 
   // ── 3. effects ──────────────────────────────────────────────────
-
-  // the effects in the order the light passes through: the first runs first
-  function effectList(lightSel) {
-    const st = P.state;
-    return st.effects.map((e, i) => ({
-      text: T.name(e.id),
-      lit: lightSel && i === st.fxSel,
-      dim: e.hidden,
-      label: T.name(e.id) + '. Tap to select, hold to move',
-      tap: () => {
-        if (actionsFor === 100 + i) actionsFor = -1;
-        HXA.App.selectEffect(i);
-      },
-      hold: () => {
-        actionsFor = 100 + i;
-        HXA.App.selectEffect(i);
-      }
-    }));
-  }
 
   // the picks: every effect as a small preview of your picture with it, in a strip across the top of the deck;
   // the ones in your stack are lit and numbered in the order the light passes through them
@@ -389,9 +377,10 @@ window.HXA = window.HXA || {};
     const st = P.state,
       at = st.effects.findIndex(e => e.id === id),
       on = at >= 0,
+      trial = on && !!st.effects[at].trial,
       sel = on && at === st.fxSel,
       b = document.createElement('button');
-    b.className = 'pick' + (on ? ' on' : '') + (sel ? ' sel' : '');
+    b.className = 'pick' + (on && !trial ? ' on' : '') + (trial ? ' trial' : '') + (sel ? ' sel' : '');
     b.dataset.id = id;
     const c = document.createElement('canvas');
     if (shot) {
@@ -403,7 +392,7 @@ window.HXA = window.HXA || {};
     name.className = 'name ' + (sel ? 'lit' : 'off');
     name.textContent = T.name(id);
     b.append(c, name);
-    if (on) {
+    if (on && !trial) {
       const n = document.createElement('span');
       n.className = 'order lit';
       n.textContent = at + 1;
@@ -411,15 +400,17 @@ window.HXA = window.HXA || {};
     }
     const tap = () => {
       if (actionsFor >= 100) actionsFor = -1;
+      if (trial) return;
       if (on) HXA.App.selectEffect(at);
-      else HXA.App.addEffect(id);
+      else HXA.App.tryEffect(id);
     };
     const hold = () => {
       actionsFor = 100 + at;
       HXA.App.selectEffect(at);
     };
-    onPress(b, tap, on ? hold : null);
-    b.setAttribute('aria-label', T.name(id) + (on ? ', number ' + (at + 1) + ' in your stack' : '') + ': ' + T.hint(id));
+    onPress(b, tap, on && !trial ? hold : null);
+    const state = trial ? ', trying it' : on ? ', number ' + (at + 1) + ' in your stack' : '';
+    b.setAttribute('aria-label', T.name(id) + state + ': ' + T.hint(id));
     return b;
   }
 
@@ -445,11 +436,22 @@ window.HXA = window.HXA || {};
       value(shown(e.v[k], unit), true);
       hint(def.centre ? T.hint(e.id) : T.hint(e.id + '.' + k));
     }
+    if (e.trial) {
+      row(
+        DB.rows.actions,
+        [
+          { text: 'apply ' + T.name(e.id), lit: true, tap: () => HXA.App.applyTrial(), label: 'Keep it in your stack' },
+          { text: 'cancel', tap: () => HXA.App.cancelTrial(), label: 'Throw it away' }
+        ],
+        'actions'
+      );
+      return;
+    }
     const m = e.mask;
     row(
       DB.rows.actions,
       [
-        { text: m ? (m.invert ? 'mask · inv' : 'mask · on') : 'mask', tap: () => HXA.App.openMask('effect'), label: 'Mask on this effect' },
+        { text: maskWord(m), tap: () => HXA.App.openMask('effect'), label: 'Mask on this effect' },
         { text: e.hidden ? 'show' : 'hide', tap: () => HXA.App.effectAction(st.fxSel, e.hidden ? 'show' : 'hide'), label: 'Hide or show' },
         sure('remove', e, () => HXA.App.effectAction(st.fxSel, 'remove'), 'Remove this effect')
       ],
@@ -472,17 +474,43 @@ window.HXA = window.HXA || {};
       slider(m.feather / 200, v => HXA.App.setShutter('feather', Math.round(v * 200)), 'mask feather');
       value(m.feather + ' px', true);
     }
-    hint(T.hint('mask'));
-    row(DB.rows.list, st.maskOf === 'layer' ? layerList(true) : effectList(true));
+    const who = st.maskOf === 'layer' ? owner.name : T.name(owner.id);
+    hint(!m.on ? 'mask off: ' + who + ' shows everywhere' : who + ' shows only ' + (m.invert ? 'outside' : 'inside') + ' the oval');
+    // the mask's state, plain: on or off, and a hold to compare the picture without it
+    const state = row(DB.rows.list, [
+      { text: 'on', lit: m.on, tap: () => HXA.App.setMaskOn(true), label: 'Mask on' },
+      { text: 'off', lit: !m.on, tap: () => HXA.App.setMaskOn(false), label: 'Mask off' },
+      { text: 'invert', lit: m.invert, tap: () => HXA.App.toggleInvert(), label: 'Invert the mask' },
+      { text: 'hold to compare', label: 'Hold to see the picture without the mask' }
+    ]);
+    peek(state.lastChild);
     row(
       DB.rows.actions,
       [
-        { text: '‹ back', tap: () => HXA.App.closeMask(), label: 'Back to ' + (st.maskOf === 'layer' ? owner.name : T.name(owner.id)) },
-        { text: 'invert', lit: m.invert, tap: () => HXA.App.toggleInvert(), label: 'Invert the mask' },
+        { text: 'apply', lit: true, tap: () => HXA.App.applyTrial(), label: 'Keep the mask as it is now, back to ' + who },
+        { text: 'cancel', tap: () => HXA.App.cancelTrial(), label: 'Put the mask back as it was, back to ' + who },
         sure('remove mask', m, () => HXA.App.removeShutter(), 'Remove the mask')
       ],
       'actions'
     );
+  }
+
+  // while the finger is down the picture shows without the mask; let go and it is back
+  function peek(b) {
+    b.disabled = false;
+    const on = held => HXA.App.peekMask(held);
+    b.addEventListener('pointerdown', e => {
+      b.setPointerCapture(e.pointerId);
+      b.className = 'word lit';
+      on(true);
+    });
+    const up = () => {
+      b.className = 'word off';
+      on(false);
+    };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
   }
 
   // ── 6. save ─────────────────────────────────────────────────────

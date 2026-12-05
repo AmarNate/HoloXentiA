@@ -17,6 +17,7 @@ window.HXA = window.HXA || {};
     sel: 0, // the selected layer
     effects: [], // first to last, in the order the light passes through
     fxSel: 0, // the selected effect
+    trial: null, // an effect or a mask being tried: kept only by apply
     mode: 'closed', // closed | layers | effects | mask | save | adjust | looks
     maskOf: 'layer', // whose mask is open: 'layer' or 'effect'
     shutterParam: 'feather',
