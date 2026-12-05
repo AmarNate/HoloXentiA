@@ -7,6 +7,18 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 - Open it on the iPhone in Chrome, or add it to the home screen (Share → Add to Home Screen) to run it as an app.
 - Tap guide at the top (or hold the X) for the manual: a page per part, and a spot for your notes.
 
+## What HXA is (his words, carried here from memory on 5 Dec 2026)
+
+- **The name.** HoloXentiA: holo = hologram; Xentia from sentia < sentire (something felt, sensed, alive). Said "holoksentia" (X = just "ks"; "eks" is acceptable). Holo reads drab and dystopian, the X is the uncomfortable sound and the connector, the bridge, the middle; Sentia's S collapses into the X. An uncomfortable concept that resolves in breath and relief, the capital A carrying the weight of that relief. Cased HoloXentiA for visual balance across H–X–A (28 Nov). The mark is an oversized X with H and A set in its side notches, so the sign isn't just an X.
+- **Purpose.** Draw out the spirit of his perception of the world and make it come alive. Sentia here is connected to the Sentia of his essay Gravituum but stands on its own.
+- **Why it exists.** Existing editors are bad: paywalls, generic effects, a low offer of options. Main jobs: quick fixes and the look/grading — glow and halation, directional light, deep colour grading, glitch, non-crunchy sharpening, good light/shadow and contrast, artsy effects, bokeh masks, his own looks; exports to Instagram, the camera roll at full size, and his other projects.
+- **Who it's for.** An editor for a fixed, specific audience, not built to cover many editing styles or churn near-identical filter variants; users can learn its way. It can do simple adjustments, but that's not the point.
+- **Release path.** Closed alpha (him alone now) → closed beta (hand-picked testers) → open beta / access / ? — not mass access yet. "Alpha" = early development (not every function thought of yet, testers wanted), but the aim is production quality. A big release gets full care (independent review), not every patch.
+- **Versions.** The 0.x builds go on through the video options; once those are finished, 0.x ends and the full app is 1.0 (still alpha, but a full product). From 1.0 the big patches get names. At α0.4 HXA is about halfway to the full product. α0.4 is the first of his apps to reach alpha production-ready: the minimum is in it, and everything in it fully works.
+- **Fallback.** The α0.4 zip (commit 6361aea) is the fallback if anything cursed happens.
+- **Phase 2 (next).** Single-clip "hero shot" video effects, no timeline: a paywall-free pre-grade station before cutting in Premiere / DaVinci Resolve. The GPU code stays texture-agnostic with a reserved time input so video slots in.
+- **Waiting ideas.** The "this kind of high" effect — the overlit, hazy, blinding look of his 29 Nov self-portrait edit (red/violet bokeh, bloom on the face, film border, a light line through the eye), how he sees when the want is running. The seeded glitch pinned to where the light falls on the face (colour following the lit half while the shadow half stays calm).
+
 ## The folder
 
 | File | What it is |
