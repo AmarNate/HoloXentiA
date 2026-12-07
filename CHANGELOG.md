@@ -1,5 +1,18 @@
 # HXA · changelog
 
+## α0.4.1 · 7 Dec 2026 · the home moves
+
+**Asked:** "a round of app icons ... and a landing page like we have for hxa ... make them animate. It doesn't have to be big nor long ... just smth for idle homescreen ... HXA x serves both as home screen and start." Storyboard approved (board 2); idle: a quiet loop on the homes only.
+
+**Done:**
+- **The home arrives:** the lamp strikes, the cone falls and the pool spreads, the hologram projects up from the pool slice by slice with red and cyan closing into register, then H and A flick on.
+- **It waits in a quiet loop:** a scan slice drifts down with the shifted slice riding it, the glints catch the light in turn, the split breathes one sharp step now and then. It plays every time the bench is empty (opening, or starting over for other pictures); a relayout carries on where it was.
+- **Calm everywhere else:** the loop stops the moment a photo lands, and when the tab is hidden. Reduced motion shows the approved still, nothing moving.
+
+**Beyond the ask:** none. **Not touched:** the icon (still the approved scene), the bench, every section.
+
+**Notes:** the moving home draws its layers at 2x on a 3x phone (memory and frames); held at rest it matches the approved still. Frames on this machine (no graphics card): 60 fps in the loop.
+
 ## α0.4 · 5 Dec 2026 · eight effects, H · X · A everywhere, the hologram that shines
 
 **Asked:** the rest of the effects (halation, grain, light leak, bokeh, vignette, mono, directional light, seeded glitch). Card: bokeh keeps the oval mask sharp; glitch = sliced shifted bands + colour tears + scanlines with a reroll; light as rays through the bright parts from a point you drag. Boards approved. Then, from his phone: "we didn't address the rest of the Xs. The landing page and icon (also X is not centered)"; "X is white, doesn't read like a hologram"; "up the vibrancy a bit and some shine, it's a hologram bestieee, we want the bling bling".

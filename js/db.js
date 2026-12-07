@@ -5,7 +5,7 @@
 window.HXA = window.HXA || {};
 
 HXA.DB = {
-  version: 'α0.4',
+  version: 'α0.4.1',
   stage: { width: 402, height: 874 },
   // the X, measured from the bottom of the screen; the beam and every row hang off it
   x: { fromBottom: 58 },

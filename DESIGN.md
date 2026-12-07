@@ -88,6 +88,8 @@ The same picks strip as effects: your own picture with each look. Yours first, t
 
 Before a photo: a spotlight from above (a hot point at its source, a focused cone, a pool on the floor) onto the X as a static hologram, split red against cyan with a violet core, a magenta seam, a few slices shifted sideways and scanlines; HoloXentiA under it in the same split, held tight enough to read. The app icon is the same scene, square. Colours fixed (his split), not read from a photo: there is no photo yet.
 
+**It moves (α0.4.1, 7 Dec 2026).** Every time the bench is empty (the app opens, or you start over for other pictures) the home arrives: the lamp strikes (0 to 0.4 s), the cone falls to the floor and the pool spreads (0.4 to 0.9 s), the hologram projects up from the pool slice by slice with red and cyan closing into register (0.9 to 1.6 s), and the H and A flick on after it in one sharp step. Then it waits in a quiet loop: a scan slice drifts down with the shifted slice riding it, the glints catch the spotlight in turn, and the split breathes one sharp step now and then. Every timing is in seconds, never frames. Held still (reduced motion), it is the approved still exactly. The small X under it stays the start. The homes are the only place that moves at rest (his ruling, 7 Dec 2026).
+
 ## Names
 
 The standard editor names (layers, mask, blend names, zoom blur…), nothing invented. Every name and its hint lives in `js/terms.js`. The manual (guide) gives each part a page: what it is, how to use it, why it is here.
@@ -109,3 +111,4 @@ The standard editor names (layers, mask, blend names, zoom blur…), nothing inv
 | no word cut, hints inside the beam | `tools/check.js`: every section, every word whole, every hint inside the edges |
 | adjust and looks read whole | `tools/check.js`: every adjust and looks state, words whole, hints inside, every control inside the deck |
 | the save is the screen | `tools/check.js`: the saved render against the screen, with a crop, a level, a turn, a mirror and adjust on |
+| the home arrives, loops, stops behind a photo | `tools/check.js`: running after load; lit grows lamp < cone < hologram; no loop once a photo lands |

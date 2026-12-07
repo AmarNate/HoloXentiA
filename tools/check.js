@@ -111,6 +111,32 @@ async function run() {
     return lit;
   });
   log('the home scene', 'a spotlight onto the split hologram, before a photo', `${home} lit samples`, home > 500 ? 'PASS' : 'FAIL');
+  // α0.4.1: the home moves (arrives, then waits in a quiet loop); held moments read back
+  const moves = await p.evaluate(() => {
+    const lit = () => {
+      const c = document.getElementById('home'),
+        d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 60) n++;
+      return n;
+    };
+    const running = HXA.Home.running();
+    HXA.Home.hold(0.25);
+    const lampOnly = lit();
+    HXA.Home.hold(0.7);
+    const cone = lit();
+    HXA.Home.hold('rest');
+    const rest = lit();
+    HXA.Home.show(true); // back to the loop where it was
+    return { running, lampOnly, cone, rest };
+  });
+  log('the home arrives, then waits in a quiet loop', 'running after load', `running ${moves.running}`, moves.running ? 'PASS' : 'FAIL');
+  log(
+    'the home: lamp first, then the cone, then the hologram',
+    'lit grows: 0.25 s < 0.7 s < rest',
+    `${moves.lampOnly} < ${moves.cone} < ${moves.rest} lit samples`,
+    moves.lampOnly > 0 && moves.lampOnly < moves.cone && moves.cone < moves.rest ? 'PASS' : 'FAIL'
+  );
   log('X tap, no photo: photo picker', 'opens the iPhone photo picker', "picker is the phone's own", 'NEEDS HIS HANDS');
 
   // loading
@@ -127,6 +153,8 @@ async function run() {
   await shot('02_base');
   const homeGone = await p.evaluate(() => document.getElementById('home').hidden);
   log('a photo lands', 'the home scene goes, the photo on black', `home hidden ${homeGone}`, homeGone ? 'PASS' : 'FAIL');
+  const stillRunning = await p.evaluate(() => HXA.Home.running());
+  log('a photo lands: the home stops moving', 'no loop behind the photo', `running ${stillRunning}`, stillRunning ? 'FAIL' : 'PASS');
   await p.setInputFiles('#add', [path.join(PLATES, 'tendrils_on_black.png'), path.join(PLATES, 'particles_on_black.png')]);
   await p.waitForTimeout(1500);
   const three = await picture(p),
