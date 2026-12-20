@@ -231,32 +231,43 @@ window.HXA = window.HXA || {};
     pending = null; // a press on a word right on the centre, waiting to see if it moves
   const TAP_SLOP = 8; // stage px a finger may wander and still be a tap
 
+  // A dial, the picks and the strip turn sideways: over the centre, a press there that goes up or down instead is
+  // the centre's (his report, 20 Dec 2026: the target stuck behind a deck element). A slider is never shared: it
+  // takes its value the moment it is pressed.
   function grabUnderDeck(e) {
     pending = null;
     if (!P.state.plates.length || !e.target.closest('#beam')) return;
     const ctl = e.target.closest(CONTROLS),
-      word = ctl && ctl.tagName === 'BUTTON' && !ctl.closest('.dial, .picks, .strip');
-    if (ctl && !word) return;
+      sideways = !!ctl && !!ctl.closest('.dial, .picks, .strip'),
+      word = !!ctl && ctl.tagName === 'BUTTON' && !sideways;
+    if (ctl && !word && !sideways) return;
     const at = grabPoint(),
       k = Li.L.s;
     if (!at || Math.hypot(e.clientX / k - at[0], e.clientY / k - at[1]) > REACH) return;
-    if (word) pending = e;
+    if (ctl) pending = Object.assign(e, { upDown: sideways });
     else take(e);
   }
 
   // the press becomes his hold on the centre: the photo's layer takes the finger from where it first came down
-  function take(e) {
+  let taken = null, // a finger taken from a deck control: its moves and its lift no longer reach that control
+    swallowUntil = 0; // and the click the browser may still send after its lift is not that control's either
+  function take(e, fromControl) {
     grabbed = true;
+    taken = fromControl ? e.pointerId : null;
     down(e);
   }
 
   function pendingMove(e) {
     if (!pending || e.pointerId !== pending.pointerId) return;
-    const k = Li.L.s;
-    if (Math.hypot(e.clientX - pending.clientX, e.clientY - pending.clientY) / k <= TAP_SLOP) return;
+    const k = Li.L.s,
+      dx = Math.abs(e.clientX - pending.clientX) / k,
+      dy = Math.abs(e.clientY - pending.clientY) / k;
+    if (Math.hypot(dx, dy) <= TAP_SLOP) return;
     const first = pending;
     pending = null;
-    take(first);
+    if (first.upDown && dx >= dy) return; // sideways on a dial or the picks: the control's turn, as ever
+    take(first, true);
+    e.stopPropagation();
   }
 
   // a double tap on the photo (not while painting or framing) brings the whole picture back (α0.5)
@@ -279,7 +290,15 @@ window.HXA = window.HXA || {};
 
   function down(e) {
     if (!P.state.plates.length) return;
-    document.getElementById('touch').setPointerCapture(e.pointerId);
+    // the first finger of a new touch: nothing else can be down, so any finger still listed was lost on the way (on
+    // the iPhone a grab begun on the deck could leave one behind, and the next one-finger drag read as a pinch: his
+    // report 20 Dec 2026)
+    if (e.isPrimary) pts.clear();
+    try {
+      document.getElementById('touch').setPointerCapture(e.pointerId);
+    } catch {
+      /* this browser keeps the finger where it came down; the document hears it lift either way */
+    }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     start = snapshot();
     if (pts.size > 1) lastPaint = ring = null; // a second finger ends the stroke (review, α0.5): no line across the photo
@@ -318,6 +337,7 @@ window.HXA = window.HXA || {};
       else if (painting() && pts.size === 1) return paint(e, false);
       return;
     }
+    if ((mode === 'mask' && start.shutter) || (mode === 'effects' && start.centre)) dragging(true);
     if (mode === 'mask' && start.shutter) {
       const m = HXA.App.maskOwner().mask;
       m.cx = clamp(start.shutter.cx + dx, 0, 1);
@@ -340,6 +360,12 @@ window.HXA = window.HXA || {};
       }
     } else return;
     HXA.App.changed(mode === 'save' ? 'crop' : 'picture');
+  }
+
+  // while a target (an effect's centre, a mask's oval) moves under the finger, the deck fades out of its way, and comes
+  // back when the finger lifts; nothing is closed or thrown away (his pick, 20 Dec 2026)
+  function dragging(on) {
+    document.getElementById('stage').classList.toggle('placing', !!on && pts.size === 1);
   }
 
   // the pinch: the zoom follows the fingers' spread, and the spot under their middle stays under it
@@ -397,6 +423,7 @@ window.HXA = window.HXA || {};
   function up(e) {
     if (pts.has(e.pointerId) && pts.size > 1) lastPaint = null; // a finger lifting mid-pinch starts a fresh stroke
     pts.delete(e.pointerId);
+    dragging(false);
     if (!pts.size) grabbed = false;
     start = pts.size ? snapshot() : null;
     if (!pts.size && (ring || lastPaint)) {
@@ -418,8 +445,41 @@ window.HXA = window.HXA || {};
     t.addEventListener('pointercancel', up);
     t.addEventListener('lostpointercapture', up); // a finger the layer lost never stays behind as a stale point
     document.addEventListener('pointerdown', grabUnderDeck, true);
+    document.addEventListener(
+      'click',
+      e => {
+        if (performance.now() > swallowUntil) return;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      true
+    );
     document.addEventListener('pointermove', pendingMove, true);
-    document.addEventListener('pointerup', () => (pending = null), true);
+    // a finger the photo's layer could not take to itself (the iPhone keeps a finger on the element it came down on)
+    // still moves what it holds: its moves are heard on the document
+    document.addEventListener(
+      'pointermove',
+      e => {
+        if (e.target === document.getElementById('touch') || !pts.has(e.pointerId)) return;
+        if (taken === e.pointerId) e.stopPropagation(); // the dial under it never turns while it holds the centre
+        moved(e);
+      },
+      true
+    );
+    // a finger lifting anywhere is let go, wherever the browser sent it (the deck, a word, the photo)
+    document.addEventListener(
+      'pointerup',
+      e => {
+        pending = null;
+        if (taken === e.pointerId) {
+          taken = null;
+          swallowUntil = performance.now() + 80; // the browser's own click follows the lift at once; a real tap after it is a tap
+          e.stopPropagation(); // a lift after moving the centre is never a tap on the word or the dial's name
+        }
+        if (pts.has(e.pointerId)) up(e);
+      },
+      true
+    );
     // a finger the browser took back (a cancel sent to another element) is let go here too, never left holding
     document.addEventListener('pointercancel', e => (pending = null) || (pts.has(e.pointerId) && up(e)), true);
   }

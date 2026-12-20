@@ -335,7 +335,7 @@ button:disabled {
 
 /* the deck fades up out of the X when the tools open */
 .rise {
-  animation: rise 0.26s ease-out both;
+  animation: rise 0.26s ease-out backwards; /* α0.5: not "both", so the deck can fade while a target is placed */
 }
 
 @keyframes rise {
@@ -740,4 +740,18 @@ button:disabled {
   .spark {
     animation: none !important;
   }
+}
+
+/* α0.5: placing a target (an effect's centre, a mask's oval): the deck, its glass and its light fade out of the way
+   while the finger moves it, and come back when it lifts */
+#beam,
+#deckShade,
+#deckLight {
+  transition: opacity 0.14s ease-out;
+}
+
+#stage.placing #beam,
+#stage.placing #deckShade,
+#stage.placing #deckLight {
+  opacity: 0;
 }
