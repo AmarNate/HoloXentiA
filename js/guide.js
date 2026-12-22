@@ -18,7 +18,7 @@ window.HXA = window.HXA || {};
     [
       'the bench',
       'HXA is a hologram bench. Your photo takes the screen, on pitch black. The X at the bottom is an emitter: it casts the deck, a wide sheet of light, up over the bottom of the photo.',
-      'Tap the X, or a section word, to cast the deck up: adjust, layers, effects, looks. Swipe the deck down (or tap the X) and it goes back into the X, so the whole picture is there. Swipe up from the X row to bring it back. back closes what is open, save makes the file, guide opens this manual.',
+      'Tap the X, or a section word, to cast the deck up: adjust, layers, effects, looks. Swipe the deck down on its bare glass (or tap the X) and it goes back into the X, so the whole picture is there; anything you are trying stays on, and the deck comes back to it. Swipe up from the X row to bring it back. back closes what is open, save makes the file, guide opens this manual.',
       'The deck is light only: it can add light over the photo, never dim it, and when it is down nothing is over your picture at all. The field is pitch black so the finished picture is always judged against black. The letters are lights: lit when in use, switched off when not, in your photo\u2019s colour.'
     ],
     [
@@ -48,8 +48,14 @@ window.HXA = window.HXA || {};
     [
       'effects',
       'What the light does to the whole stack: rgb split, glow, zoom blur, motion blur, fade, vibrance, sharpen, halation, grain, light leak, bokeh, vignette, mono, light rays and glitch.',
-      'Tap effects: every effect is a small picture of your photo with it, in a strip across the top of the deck. Tap one to try it; apply keeps it, cancel or leaving throws it away. The ones you keep are lit and numbered in the order the light passes through them; hold one for earlier and later. Each effect has its own options on the dial, and its own mask. Four at a time for now.',
+      'Tap effects: every effect is a small picture of your photo with it, in a strip across the top of the deck. Tap one to try it and set its options on the dial and slider; mask puts a mask on it while you try. apply keeps it as a line in your history; cancel, back or another section throws it away. The ones you kept are lit, numbered with their line. Tap a kept one to try it again with the settings it had. As many as you like.',
       'Effects run on the finished layers, so a glow lights the particles and the figure together, the way real light would.'
+    ],
+    [
+      'history',
+      'Everything you apply is a line in your history, in the order you did it: an effect with its settings and mask, a group of adjust, a look, the frame.',
+      'undo (top, left of guide) takes back the last line; redo (right of guide) brings it back. Each says how many it can go. Apply something new after an undo and the lines waiting for redo are gone. What you are trying stays on top while you undo.',
+      'Your order is the order: what you did later happens later. The lines you applied are worked out once and kept, so the tenth effect costs what the first did.'
     ],
     [
       'glow',
@@ -144,14 +150,14 @@ window.HXA = window.HXA || {};
     [
       'save',
       'Makes the finished file at full size.',
-      'Tap save. Pick original, 4:5 post or 9:16 story on the dial; the frame shows dashed on your photo, and you drag it. camera roll saves full size; instagram makes 1080 wide. Tap once to make the file, then tap again for the share sheet, and choose Save Image there or Instagram.',
+      'Tap save. Pick original, 4:5 post or 9:16 story on the dial; the frame shows dashed on your photo, and you drag it. camera roll saves full size; instagram makes 1080 wide. Tap once to make the file, then tap again for the share sheet, and choose Save Image there or Instagram. If something is still being tried, save asks first: apply and save, save without, or stay.',
       'The share sheet only opens straight from a tap, so it takes two.'
     ],
     [
       'adjust',
-      'The general settings, under one umbrella: light, colour, detail and frame. They change the whole picture (every layer), before the effects.',
-      'Tap adjust, then pick a group on the top row of the deck. The dial under it is that group\u2019s options; the slider moves the one in use, live, with nothing to apply. An option you have changed wears a dot on the dial. reset puts the option in use back; hold to compare shows the picture without adjust while you hold it; reset all puts light, colour and detail back (it asks once more).',
-      'Apply is for effects, where you try things. Adjust is the dials you turn while you look, so it moves as you move.'
+      'The general settings, under one umbrella: light, colour, detail and frame. They change the whole picture (every layer).',
+      'Tap adjust, then pick a group on the top row of the deck. The dial under it is that group\u2019s options; the slider moves the one in use, live. An option you have changed wears a dot on the dial, and a group with changes waiting wears one on its word. apply, at the end of the groups row, sets the group in use down as one line in your history, and its sliders rest at their start for the next round. Changes wait while you move between groups; leaving adjust throws away what you did not apply. reset puts the option in use back; hold to compare shows the picture without the waiting changes while you hold it; reset all puts light, colour and detail back (it asks once more).',
+      'The sliders move as you move, so you see it while you look; apply makes it a step you can undo, like everything else.'
     ],
     [
       'light',
@@ -180,13 +186,13 @@ window.HXA = window.HXA || {};
     [
       'frame',
       'crop, straighten, rotate and flip.',
-      'While frame is open the whole photo shows above the deck with the crop dashed on it. Drag a corner to size the crop, or the middle to move it. Pick free, original, 1:1, 4:5 or 9:16 for its shape. straighten levels the photo on the slider, and the crop zooms in so no black corner ever shows. rotate turns a quarter at a time; flip mirrors it. Leave frame and you see the crop. Save still puts its post or story guide on top of it.',
+      'While frame is open the whole photo shows above the deck with the crop dashed on it. Drag a corner to size the crop, or the middle to move it. Pick free, original, 1:1, 4:5 or 9:16 for its shape. straighten levels the photo on the slider, and the crop zooms in so no black corner ever shows. rotate turns a quarter at a time; flip mirrors it. Leave frame and you see the crop. apply makes the frame a line; undo puts the frame back. Save still puts its post or story guide on top of it.',
       'Layers, masks and strokes all stay where you put them on the photo; only the finished picture is framed.'
     ],
     [
       'looks',
-      'Whole recipes: light, colour and effects in one tap. neon, film, silver, dusk, mono, THEE, and the ones you save.',
-      'Tap looks; every look is a picture of your photo with it. Tap one to try it: the strength slider turns it down, apply keeps it, cancel or leaving puts everything back. A look replaces your adjust and your effects (never your layers, strokes or frame). + save yours turns what you have now into a look of your own; hold one of yours to rename or remove it. Yours stay on this phone.',
+      'What the whole picture is like, laid on top of everything you did. neon, film, silver, dusk, mono, THEE, and the ones you save. none, first on the strip, takes the look off.',
+      'Tap looks; every look is a picture of your photo, as you made it, with that look on top. Tap one to try it: the strength slider turns it down, apply keeps it as a line in your history, cancel or another section throws it away. One look at a time: a new one takes the old one\u2019s place, and nothing you did under it changes. + save yours turns what you have now into a look of your own; hold one of yours to rename or remove it. Yours stay on this phone.',
       'Your own way of finishing a picture, kept, so the next photo is one tap from it.'
     ]
   ];

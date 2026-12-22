@@ -27,8 +27,47 @@ window.HXA = window.HXA || {};
     return F().rot % 2 ? { VW: H, VH: W } : { VW: W, VH: H };
   }
 
+  // ── 1b. perspective (α0.5) ──────────────────────────────────────
+  // The photo's plane tipped by vertical and horizontal: a point P (centred, in units of the long side) on the plane
+  // comes from the stack point P / (1 - kh·P.x - kv·P.y). The far edge shrinks, the near edge grows, lines stay lines.
+
+  // the two tips, as the shaders and the maps want them: [kh, kv] and the photo's sides over its long side
+  function tips() {
+    const f = F(),
+      k = DB.adjust.perspective / 100,
+      { W, H } = base(),
+      S = Math.max(W, H);
+    return { kh: (f.ph || 0) * k, kv: (f.pv || 0) * k, nx: W / S, ny: H / S };
+  }
+
+  // a point on the plane (0..1 across the photo) to the stack, and back; null where the plane has no picture
+  function planeToStack(x, y) {
+    const t = tips();
+    if (!t.kh && !t.kv) return [x, y];
+    const X = (x - 0.5) * t.nx,
+      Y = (y - 0.5) * t.ny,
+      d = 1 - t.kh * X - t.kv * Y;
+    if (d <= 1e-3) return [-9, -9];
+    return [X / d / t.nx + 0.5, Y / d / t.ny + 0.5];
+  }
+
+  function stackToPlane(x, y) {
+    const t = tips();
+    if (!t.kh && !t.kv) return [x, y];
+    const X = (x - 0.5) * t.nx,
+      Y = (y - 0.5) * t.ny,
+      d = 1 + t.kh * X + t.kv * Y;
+    return [X / d / t.nx + 0.5, Y / d / t.ny + 0.5];
+  }
+
   // a point on the view to the same point on the stack (the photo as it came)
   function viewToStack(vx, vy) {
+    const [x, y] = viewToPlane(vx, vy);
+    return planeToStack(x, y);
+  }
+
+  // a point on the view to the photo's plane (before the perspective)
+  function viewToPlane(vx, vy) {
     const f = F(),
       { W, H } = base(),
       { VW, VH } = view(),
@@ -117,6 +156,14 @@ window.HXA = window.HXA || {};
     f.crop = fit(c);
   }
 
+  // a perspective slider (vertical or horizontal): the crop he chose, fitted again, so no empty corner shows
+  function setTip(k, v) {
+    const f = F();
+    f[k === 'vertical' ? 'pv' : 'ph'] = v;
+    if (!f.base) f.base = { ...f.crop };
+    f.crop = fit(f.base);
+  }
+
   // the level changed: the crop he chose, fitted again (it grows back when the photo comes level again)
   function setAngle(deg) {
     const f = F();
@@ -151,7 +198,7 @@ window.HXA = window.HXA || {};
   function isIdentity() {
     const f = F(),
       c = f.crop;
-    return !f.rot && !f.flip && !f.angle && c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1;
+    return !f.rot && !f.flip && !f.angle && !f.pv && !f.ph && c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1;
   }
 
   // ── 3. the maps ─────────────────────────────────────────────────
@@ -179,11 +226,18 @@ window.HXA = window.HXA || {};
     return viewToStack(c.x + u * c.w, c.y + v * c.h);
   }
 
-  // the affine the last copy uses: stack = (mx · [u, v, 1], my · [u, v, 1]) for a shown point (u, v)
+  // a point on what is shown to the photo's plane (the perspective not yet undone)
+  function toPlane(u, v, whole) {
+    const c = shown(whole);
+    return viewToPlane(c.x + u * c.w, c.y + v * c.h);
+  }
+
+  // the affine the last copy uses: plane = (mx · [u, v, 1], my · [u, v, 1]) for a shown point (u, v); the
+  // perspective, when there is one, takes the plane to the stack after it (tips(), the shader's u_tip)
   function affine(whole) {
-    const o = toStack(0, 0, whole),
-      ux = toStack(1, 0, whole),
-      vy = toStack(0, 1, whole);
+    const o = toPlane(0, 0, whole),
+      ux = toPlane(1, 0, whole),
+      vy = toPlane(0, 1, whole);
     return { mx: [ux[0] - o[0], vy[0] - o[0], o[0]], my: [ux[1] - o[1], vy[1] - o[1], o[1]] };
   }
 
@@ -193,16 +247,55 @@ window.HXA = window.HXA || {};
       [a, b, e] = A.mx,
       [c, d, f] = A.my,
       det = a * d - b * c || 1e-9,
-      px = x - e,
-      py = y - f;
+      [qx, qy] = stackToPlane(x, y),
+      px = qx - e,
+      py = qy - f;
     return [(d * px - b * py) / det, (-c * px + a * py) / det];
   }
 
-  // a move of the hands on the shown picture (shown units) as a move on the stack (stack units)
-  function deltaToStack(du, dv, whole) {
-    const A = affine(whole);
-    return [A.mx[0] * du + A.mx[1] * dv, A.my[0] * du + A.my[1] * dv];
+  // a move of the hands on the shown picture (shown units), from where it started, as a move on the stack
+  function deltaToStack(du, dv, whole, from) {
+    const [u0, v0] = from || [0.5, 0.5],
+      a = toStack(u0, v0, whole),
+      b = toStack(u0 + du, v0 + dv, whole);
+    return [b[0] - a[0], b[1] - a[1]];
   }
+
+  // ── 4. the zoom (α0.5) ──────────────────────────────────────────
+  // A view only: the shown picture seen through a window (its middle cx, cy and its zoom z); the save never sees it.
+  // It rests at the whole picture while framing and in save, where the whole picture has to be under the hands.
+
+  const zoomable = () => !framing() && P.state.mode !== 'save';
+
+  // the window on the shown picture: [x0, y0, w, h] in shown units
+  function zoomWindow() {
+    const z = zoomable() ? P.state.view.z : 1,
+      { cx, cy } = P.state.view;
+    if (z <= 1) return [0, 0, 1, 1];
+    return [cx - 0.5 / z, cy - 0.5 / z, 1 / z, 1 / z];
+  }
+
+  // a spot on the photo's place on screen (0..1 across it) to the shown picture, and back
+  function screenToShown(sx, sy) {
+    const [x0, y0, w, h] = zoomWindow();
+    return [x0 + sx * w, y0 + sy * h];
+  }
+  function shownToScreen(u, v) {
+    const [x0, y0, w, h] = zoomWindow();
+    return [(u - x0) / w, (v - y0) / h];
+  }
+
+  // a new zoom and middle, kept so the window never runs off the picture
+  function setZoom(z, cx, cy) {
+    const v = P.state.view,
+      zm = Math.max(1, Math.min(DB.adjust.zoom.max, z)),
+      half = 0.5 / zm;
+    v.z = zm < 1.02 ? 1 : zm;
+    v.cx = v.z === 1 ? 0.5 : Math.max(half, Math.min(1 - half, cx));
+    v.cy = v.z === 1 ? 0.5 : Math.max(half, Math.min(1 - half, cy));
+  }
+
+  const zoomNow = () => (zoomable() ? P.state.view.z : 1);
 
   // how the shown picture sits turned on screen, in degrees (for lines drawn round a stack shape)
   function screenAngle() {
@@ -223,6 +316,13 @@ window.HXA = window.HXA || {};
     fits,
     setRatio,
     setAngle,
+    setTip,
+    tips,
+    zoomWindow,
+    screenToShown,
+    shownToScreen,
+    setZoom,
+    zoomNow,
     turn,
     flip,
     tryCrop,

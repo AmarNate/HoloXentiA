@@ -5,7 +5,7 @@
 window.HXA = window.HXA || {};
 
 HXA.DB = {
-  version: 'α0.4.1',
+  version: 'α0.5',
   stage: { width: 402, height: 874 },
   // the X, measured from the bottom of the screen; the beam and every row hang off it
   x: { fromBottom: 58 },
@@ -38,7 +38,7 @@ HXA.DB = {
   ],
   // saveFramePixels: the biggest stack a save draws (the iPhone's 24 MP photo fits whole; a 48 MP one is saved at 24 MP)
   // four rows fit each edge of the beam: four layers, four effects for now
-  limits: { plates: 4, effects: 4, yours: 12, workLongEdge: 2048, canvasPixels: 16777216, saveFramePixels: 25000000 },
+  limits: { yours: 12, workLongEdge: 2048, canvasPixels: 16777216, saveFramePixels: 25000000 },
   // the mask: an oval on the photo; the layer or effect it sits on lands only inside it (or only outside, inverted)
   shutter: { cx: 0.5, cy: 0.47, size: 0.42, aspect: 1.45, featherAt1080: 60 },
   // the four sections around the X; layers and effects sit nearest it (ruling 2026-12-04d), x on the 402 stage
@@ -230,8 +230,13 @@ HXA.DB = {
       ['crop', 0, 0, 0, 'crop'],
       ['straighten', -45, 45, 0, 'deg'],
       ['rotate', 0, 0, 0, 'turn'],
-      ['flip', 0, 0, 0, 'turn']
+      ['flip', 0, 0, 0, 'turn'],
+      // α0.5: perspective, Lightroom's names: vertical tips the picture's plane forward or back, horizontal turns it
+      ['vertical', -100, 100, 0, 'x'],
+      ['horizontal', -100, 100, 0, 'x']
     ],
+    perspective: 0.7, // how far a slider at its end tips the plane (the far edge shrinks to about a third)
+    zoom: { max: 8, steps: [1, 1.5, 2, 3, 4, 6, 8] }, // α0.5: the view's zoom, and the sizes the picture is worked out at
     tones: ['shadows', 'midtones', 'highlights'],
     ratios: { free: null, original: 'photo', '1:1': [1, 1], '4:5': [4, 5], '9:16': [9, 16] },
     minCrop: 0.08 // the smallest crop side, frame units

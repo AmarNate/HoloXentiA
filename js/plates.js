@@ -35,7 +35,12 @@ window.HXA = window.HXA || {};
     comparing: false, // hold to compare: the picture without adjust, for a moment
     // looks (α0.3): the ones he saved, and a look being tried (kept only by apply)
     yours: [],
-    look: null
+    look: null,
+    // the history (α0.5): every apply is a line, in his order; 'at' lines are done, the rest wait for redo
+    lines: [],
+    at: 0,
+    hrev: 0,
+    view: { z: 1, cx: 0.5, cy: 0.5 } // α0.5: the zoom, a view only (never in the save)
   };
 
   // every adjust option at its default; grading: each tone a hue and an amount (0 = none)
@@ -53,7 +58,16 @@ window.HXA = window.HXA || {};
 
   // the frame as it came: no turn, no mirror, level, the whole picture
   function freshFrame() {
-    return { rot: 0, flip: false, angle: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, base: { x: 0, y: 0, w: 1, h: 1 }, ratio: 'original' };
+    return {
+      rot: 0,
+      flip: false,
+      angle: 0,
+      pv: 0,
+      ph: 0,
+      crop: { x: 0, y: 0, w: 1, h: 1 },
+      base: { x: 0, y: 0, w: 1, h: 1 },
+      ratio: 'original'
+    };
   }
 
   function newMask() {
@@ -61,7 +75,9 @@ window.HXA = window.HXA || {};
     return { on: true, cx: s.cx, cy: s.cy, size: s.size, feather: s.featherAt1080, invert: false };
   }
 
+  let uids = 0; // every layer its own number, so the history's bake knows which layer is which (α0.5)
   function addPlate(p) {
+    p.uid = ++uids;
     p.blend = state.plates.length ? 'screen' : 'normal'; // his layer method: what goes on top is light on black
     p.opacity = 1;
     p.scale = 1;

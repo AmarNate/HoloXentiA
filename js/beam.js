@@ -334,7 +334,7 @@ window.HXA = window.HXA || {};
     row(DB.rows.list, layerList(true));
     const m = p.mask,
       acts = [];
-    if (st.plates.length < DB.limits.plates) acts.push({ text: '+ layer', tap: () => HXA.App.addPlates(), label: 'Add a layer' });
+    acts.push({ text: '+ layer', tap: () => HXA.App.addPlates(), label: 'Add a layer' }); // no cap (19 Dec 2026)
     acts.push({
       text: maskWord(m),
       tap: () => HXA.App.openMask('layer'),
@@ -390,14 +390,17 @@ window.HXA = window.HXA || {};
     if (sel) strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
   }
 
+  // a pick: lit and numbered when its effect is in the history (the number is its newest line), a dashed frame while
+  // it is being tried; a tap tries it (again, with the settings it was last applied with)
   function pick(id, shot) {
     const st = P.state,
-      at = st.effects.findIndex(e => e.id === id),
-      on = at >= 0,
-      trial = on && !!st.effects[at].trial,
-      sel = on && at === st.fxSel,
+      tried = st.effects[0],
+      trial = !!tried && tried.id === id,
       b = document.createElement('button');
-    b.className = 'pick' + (on && !trial ? ' on' : '') + (trial ? ' trial' : '') + (sel ? ' sel' : '');
+    let at = -1;
+    HXA.History.done().forEach((l, k) => l.kind === 'effect' && l.e.id === id && (at = k));
+    const on = at >= 0;
+    b.className = 'pick' + (on && !trial ? ' on' : '') + (trial ? ' trial sel' : '');
     b.dataset.id = id;
     const c = document.createElement('canvas');
     if (shot) {
@@ -406,7 +409,7 @@ window.HXA = window.HXA || {};
       c.getContext('2d').putImageData(shot, 0, 0);
     }
     const name = document.createElement('span');
-    name.className = 'name ' + (sel ? 'lit' : 'off');
+    name.className = 'name ' + (trial ? 'lit' : 'off');
     name.textContent = T.name(id);
     b.append(c, name);
     if (on && !trial) {
@@ -415,64 +418,40 @@ window.HXA = window.HXA || {};
       n.textContent = at + 1;
       b.appendChild(n);
     }
-    const tap = () => {
-      if (actionsFor >= 100) actionsFor = -1;
-      if (trial) return;
-      if (on) HXA.App.selectEffect(at);
-      else HXA.App.tryEffect(id);
-    };
-    const hold = () => {
-      actionsFor = 100 + at;
-      HXA.App.selectEffect(at);
-    };
-    onPress(b, tap, on && !trial ? hold : null);
-    const state = trial ? ', trying it' : on ? ', number ' + (at + 1) + ' in your stack' : '';
+    onPress(b, () => !trial && HXA.App.tryEffect(id));
+    const state = trial ? ', trying it' : on ? ', line ' + (at + 1) + ' of your history' : '';
     b.setAttribute('aria-label', T.name(id) + state + ': ' + T.hint(id));
     return b;
   }
 
+  // the effect being tried: its options on the dial and slider, then apply · mask · cancel; with none, the strip
   function effectRows() {
     const st = P.state;
     picks();
-    if (!st.effects.length) {
+    const e = st.effects[st.fxSel];
+    if (!e) {
       value('pick an effect', false);
-      hint('tap a picture above to add its effect');
+      hint(HXA.History.canUndo() ? 'tap a picture to try its effect on top of what you did' : 'tap a picture above to add its effect');
       return;
     }
-    const e = st.effects[st.fxSel],
-      def = DB.effects[e.id];
-    if (actionsFor === 100 + st.fxSel) {
-      dialOfActions(['earlier', 'later'], a => HXA.App.effectAction(st.fxSel, a === 'later' ? 'up' : 'down'));
-      value(T.name(e.id) + ' · ' + (st.fxSel + 1) + ' of ' + st.effects.length, true);
-      hint('the light passes through them in number order');
-    } else {
-      const ids = def.p.filter(q => q[4] !== 'seed').map(([k]) => e.id + '.' + k); // a seed is rolled, never slid
-      dial(ids, e.id + '.' + e.param, id => HXA.App.setEffectParam(id.split('.')[1]));
-      const [k, min, max, , unit] = def.p.find(q => q[0] === e.param);
-      slider((e.v[k] - min) / (max - min), v => HXA.App.setEffectValue(k, min + v * (max - min)), T.name(e.id + '.' + k));
-      value(shown(e.v[k], unit), true);
-      hint(def.centre ? T.hint(e.id) : T.hint(e.id + '.' + k));
-    }
-    if (e.trial) {
-      row(
-        DB.rows.actions,
-        [
-          { text: 'apply ' + T.name(e.id), lit: true, tap: () => HXA.App.applyTrial(), label: 'Keep it in your stack' },
-          ...(e.id === 'glitch' ? [{ text: 'reroll', tap: () => HXA.App.reroll(), label: 'A new random glitch' }] : []),
-          { text: 'cancel', tap: () => HXA.App.cancelTrial(), label: 'Throw it away' }
-        ],
-        'actions'
-      );
-      return;
-    }
-    const m = e.mask;
+    const def = DB.effects[e.id],
+      ids = def.p.filter(q => q[4] !== 'seed').map(([k]) => e.id + '.' + k); // a seed is rolled, never slid
+    dial(ids, e.id + '.' + e.param, id => HXA.App.setEffectParam(id.split('.')[1]));
+    const [k, min, max, , unit] = def.p.find(q => q[0] === e.param);
+    slider((e.v[k] - min) / (max - min), v => HXA.App.setEffectValue(k, min + v * (max - min)), T.name(e.id + '.' + k));
+    value(shown(e.v[k], unit), true);
+    hint(def.centre ? T.hint(e.id) : T.hint(e.id + '.' + k));
+    // what the effect being tried can carry sits one row up, where the deck is wider; apply and cancel on the bottom
+    // row, where they always are (α0.5: with mask added the bottom row ran past the deck on bokeh and glitch)
+    row(DB.rows.list, [
+      { text: maskWord(e.mask), tap: () => HXA.App.openMask('effect'), label: 'A mask on this effect, kept with it when you apply' },
+      ...(e.id === 'glitch' ? [{ text: 'reroll', tap: () => HXA.App.reroll(), label: 'A new random glitch' }] : [])
+    ]);
     row(
       DB.rows.actions,
       [
-        ...(e.id === 'glitch' ? [{ text: 'reroll', tap: () => HXA.App.reroll(), label: 'A new random glitch' }] : []),
-        { text: maskWord(m), tap: () => HXA.App.openMask('effect'), label: 'Mask on this effect' },
-        { text: e.hidden ? 'show' : 'hide', tap: () => HXA.App.effectAction(st.fxSel, e.hidden ? 'show' : 'hide'), label: 'Hide or show' },
-        sure('remove', e, () => HXA.App.effectAction(st.fxSel, 'remove'), 'Remove this effect')
+        { text: 'apply ' + T.name(e.id), lit: true, tap: () => HXA.App.applyTrial(), label: 'Keep it: a line in your history' },
+        { text: 'cancel', tap: () => HXA.App.cancelTrial(), label: 'Throw it away' }
       ],
       'actions'
     );
@@ -580,16 +559,26 @@ window.HXA = window.HXA || {};
     const st = P.state,
       g = st.adjGroup,
       prm = st.adjParam[g];
-    row(
-      -26,
-      A.groups.map(id => ({
-        text: T.adjName(id),
-        lit: id === g,
-        tap: () => HXA.App.setAdjGroup(id),
-        label: T.adjName(id) + ': ' + T.adjHint(id)
-      })),
-      'groups'
-    );
+    // α0.5: apply sits at the end of the groups row, the one place every adjust layout shares; it sets the group in
+    // use down as a line in the history (dim while that group has nothing waiting)
+    const waits = HXA.App.groupWaiting(g),
+      gr = row(
+        -26,
+        A.groups
+          .map(id => ({
+            text: T.adjName(id) + (id !== g && HXA.App.groupWaiting(id) ? ' •' : ''),
+            lit: id === g,
+            tap: () => HXA.App.setAdjGroup(id),
+            label: T.adjName(id) + ': ' + T.adjHint(id)
+          }))
+          .concat([
+            { text: 'apply', lit: waits, tap: () => HXA.App.applyAdjust(g), label: 'Apply ' + T.adjName(g) + ': a line in your history' }
+          ]),
+        'groups'
+      );
+    const ap = gr.lastChild;
+    ap.disabled = !waits;
+    if (!waits) ap.classList.add('dim');
     const ids = A[g].map(q => q[0]);
     dial(
       ids,
@@ -679,6 +668,10 @@ window.HXA = window.HXA || {};
         end: () => HXA.App.changed('rows')
       });
       value(adjShown(f.angle, 'deg'), true);
+    } else if (prm === 'vertical' || prm === 'horizontal') {
+      const v = (prm === 'vertical' ? f.pv : f.ph) || 0;
+      slider((v + 100) / 200, x => HXA.App.setTip(prm, -100 + x * 200), prm, { centre: true, end: () => HXA.App.changed('rows') });
+      value(adjShown(v, 'x'), true);
     } else if (prm === 'crop') {
       const sz = HXA.Frame.size(false);
       value(Math.round(sz.w) + ' × ' + Math.round(sz.h), true);
@@ -702,12 +695,14 @@ window.HXA = window.HXA || {};
 
   // ── 8. looks ────────────────────────────────────────────────────
 
+  // α0.5: 'none' leads the strip (no look on top); the look applied now wears the lit frame
   function lookPick(L, shot, i) {
     const st = P.state,
-      trial = st.look && st.look.at === i,
+      trial = !!st.look && (L.none ? !!st.look.none : !st.look.none && st.look.at === i),
       held = actionsFor === 200 + i,
+      applied = !L.save && HXA.App.lookApplied() === (L.none ? -1 : i),
       b = document.createElement('button');
-    b.className = 'pick' + (trial ? ' trial sel' : '') + (held ? ' sel on' : '');
+    b.className = 'pick' + (trial ? ' trial sel' : '') + (held ? ' sel on' : '') + (applied && !trial && !held ? ' on' : '');
     b.dataset.id = L.name;
     const c = document.createElement('canvas');
     if (shot) {
@@ -739,6 +734,9 @@ window.HXA = window.HXA || {};
     if (L.save) {
       onPress(b, () => HXA.App.saveYours());
       b.setAttribute('aria-label', 'Save what you have now as a look of your own');
+    } else if (L.none) {
+      onPress(b, () => !trial && HXA.App.tryLook(-1));
+      b.setAttribute('aria-label', 'none' + (trial ? ', trying it' : '') + ': ' + T.hint('look.none'));
     } else {
       onPress(
         b,
@@ -774,11 +772,25 @@ window.HXA = window.HXA || {};
     strip.style.left = x0 + 'px';
     strip.style.width = x1 - x0 + 'px';
     strip.style.top = y + 'px';
-    list.forEach((L, i) => strip.appendChild(lookPick(L, shots[i], i)));
+    strip.appendChild(lookPick({ name: 'none', none: true }, shots[0], -1));
+    list.forEach((L, i) => strip.appendChild(lookPick(L, shots[i + 1], i)));
     strip.appendChild(lookPick({ name: '+ save yours', save: true }, null, -1));
     root.appendChild(strip);
     const sel = strip.querySelector('.pick.sel');
     if (sel) strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
+    if (st.look && st.look.none) {
+      value('no look on top', true);
+      hint(T.hint('look.none'));
+      row(
+        DB.rows.actions,
+        [
+          { text: 'apply', lit: true, tap: () => HXA.App.applyLook(), label: 'Take the look off: a line in your history' },
+          { text: 'cancel', tap: () => HXA.App.cancelLook(), label: 'Keep the look you had' }
+        ],
+        'actions'
+      );
+      return;
+    }
     if (st.look) {
       const L = list[st.look.at];
       slider(st.look.strength, x => HXA.App.setLookStrength(x), 'strength', { end: () => HXA.App.changed('rows') });
@@ -788,7 +800,7 @@ window.HXA = window.HXA || {};
         DB.rows.actions,
         [
           { text: 'apply ' + L.name, lit: true, tap: () => HXA.App.applyLook(), label: 'Keep this look' },
-          { text: 'cancel', tap: () => HXA.App.cancelLook(), label: 'Put everything back' }
+          { text: 'cancel', tap: () => HXA.App.cancelLook(), label: 'Throw it away' }
         ],
         'actions'
       );
@@ -810,7 +822,7 @@ window.HXA = window.HXA || {};
       return;
     }
     value(note || 'pick a look', !!note);
-    hint('whole recipes: light, colour and effects');
+    hint('a look lies on top of everything you did');
   }
 
   // the deck's own surface, under its rows: a drag here belongs to the deck (app.js reads the swipe down that
@@ -824,6 +836,23 @@ window.HXA = window.HXA || {};
     root.appendChild(c);
   }
 
+  // save while something is still being tried: one question, three answers (his pick, 20 Dec 2026)
+  function askRows() {
+    const what = P.state.asking;
+    value('apply ' + what + ' first?', true);
+    hint('the save keeps only what is applied');
+    // one row up from the bottom, where the deck is wide enough for three answers with room round them
+    row(
+      DB.rows.list,
+      [
+        { text: 'apply and save', lit: true, tap: () => HXA.App.answerSave('apply'), label: 'Apply it, then save' },
+        { text: 'save without', tap: () => HXA.App.answerSave('without'), label: 'Throw it away, then save' },
+        { text: 'stay', tap: () => HXA.App.answerSave('stay'), label: 'Stay and keep working' }
+      ],
+      'actions'
+    );
+  }
+
   // ── build ───────────────────────────────────────────────────────
 
   function build(mode, note) {
@@ -831,12 +860,7 @@ window.HXA = window.HXA || {};
     root.innerHTML = '';
     root.style.height = Li.L.H + 'px';
     const st = P.state;
-    if (
-      (mode !== 'layers' || st.sel !== actionsFor) &&
-      (mode !== 'effects' || 100 + st.fxSel !== actionsFor) &&
-      (mode !== 'looks' || actionsFor < 200)
-    )
-      actionsFor = -1;
+    if ((mode !== 'layers' || st.sel !== actionsFor) && (mode !== 'looks' || actionsFor < 200)) actionsFor = -1;
     // the rows are rebuilt under a held compare: its button is gone, so the hold ends with it
     if (st.comparing) {
       st.comparing = false;
@@ -844,7 +868,8 @@ window.HXA = window.HXA || {};
     }
     if (!st.plates.length || mode === 'closed') return;
     pullDown();
-    if (mode === 'layers') layerRows();
+    if (st.asking) askRows();
+    else if (mode === 'layers') layerRows();
     else if (mode === 'effects') effectRows();
     else if (mode === 'mask') maskRows();
     else if (mode === 'save') saveRows(note);

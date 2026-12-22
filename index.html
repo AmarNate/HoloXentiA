@@ -33,8 +33,11 @@
       <svg id="over" aria-hidden="true"></svg>
       <div id="touch" aria-label="The photo: drag to move what is selected"></div>
       <button id="back" class="word off top">back</button>
+      <button id="undo" class="word off top" hidden>undo 0</button>
       <button id="guideBtn" class="word lit top" aria-label="The guide: what every part is and how to use it">guide</button>
+      <button id="redo" class="word off top" hidden>redo 0</button>
       <button id="save" class="word off top">save</button>
+      <button id="zoomBtn" class="word off top" hidden aria-label="Zoom: tap to see the whole picture again">zoom 100 %</button>
       <div id="beam"></div>
       <div id="sections"></div>
       <button id="x" class="glyph" aria-label="The X: tap for the tools, hold for the guide"></button>
@@ -57,6 +60,7 @@
     <script src="js/plates.js"></script>
     <script src="js/frame.js"></script>
     <script src="js/adjust.js"></script>
+    <script src="js/history.js"></script>
     <script src="js/compositor.js"></script>
     <script src="js/export.js"></script>
     <script src="js/light.js"></script>

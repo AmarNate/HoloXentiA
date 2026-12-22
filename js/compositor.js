@@ -29,9 +29,17 @@ out vec4 o;
 uniform sampler2D u_src;
 uniform vec3 u_mx;
 uniform vec3 u_my;
+uniform vec4 u_view; // α0.5: the zoom's window on the shown picture (x0, y0, w, h); the whole picture is 0, 0, 1, 1
+uniform vec4 u_tip;  // α0.5: perspective: kh, kv, and the photo's sides over its long side
 void main() {
-  vec2 t = vec2(v_uv.x, 1.0 - v_uv.y);
+  vec2 t = u_view.xy + vec2(v_uv.x, 1.0 - v_uv.y) * u_view.zw;
   vec2 s = vec2(dot(u_mx, vec3(t, 1.0)), dot(u_my, vec3(t, 1.0)));
+  if (u_tip.x != 0.0 || u_tip.y != 0.0) {
+    vec2 q = (s - 0.5) * u_tip.zw;
+    float d = 1.0 - u_tip.x * q.x - u_tip.y * q.y;
+    if (d <= 0.001) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+    s = q / d / u_tip.zw + 0.5;
+  }
   if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
   o = vec4(texture(u_src, vec2(s.x, 1.0 - s.y)).rgb, 1.0);
 }`;
@@ -172,12 +180,15 @@ void main() {
     });
   }
 
-  // the framed copy of src into toFb at w x h
-  function frameOut(src, toFb, w, h, whole) {
+  // the framed copy of src into toFb at w x h; view: the zoom's window (the screen only, never a save)
+  function frameOut(src, toFb, w, h, whole, view) {
     const gl = ctx.gl;
     if (!frameProg) frameProg = HXA.GL.program(gl, FS_FRAME);
-    const A = HXA.Frame.affine(whole);
+    const A = HXA.Frame.affine(whole),
+      t = HXA.Frame.tips();
     gl.useProgram(frameProg.p);
+    gl.uniform4fv(frameProg.u.u_view, view || [0, 0, 1, 1]);
+    gl.uniform4f(frameProg.u.u_tip, t.kh, t.kv, t.nx, t.ny);
     gl.bindFramebuffer(gl.FRAMEBUFFER, toFb);
     gl.viewport(0, 0, w, h);
     gl.activeTexture(gl.TEXTURE0);
@@ -191,18 +202,24 @@ void main() {
   // the stack's size for a shown picture of w x h: the photo at the scale that puts one stack pixel on one screen
   // pixel, never past the working copy's own detail (2048 on its long edge)
   function stackSize(w, h, whole) {
-    const F = HXA.Frame;
-    if (F.isIdentity() && !whole) return [w, h];
+    const F = HXA.Frame,
+      z = zoomStep();
+    w *= z;
+    h *= z;
+    if (F.isIdentity() && !whole && z === 1) return [w, h];
     const base = P.state.plates[0],
       k = Math.min(w / F.size(whole).w, DB.limits.workLongEdge / Math.max(base.W, base.H));
     return [Math.max(1, Math.round(base.W * k)), Math.max(1, Math.round(base.H * k))];
   }
 
-  // layers, then adjust, then the effects: [the finished picture, the spare buffer]
+  // the layers, then every step on the list (α0.5: the list lives in history.js): [the finished picture, the spare]
   function picture(from, to) {
-    const st = P.state;
-    [from, to] = HXA.Adjust.run(ctx, st.adj, from, to);
-    return HXA.FX.run(ctx, st.effects, from, to);
+    return HXA.History.run(ctx, HXA.History.now(), from, to);
+  }
+
+  // one buffer copied into another of the same size (the history keeps its baked picture this way)
+  function copyInto(src, dst) {
+    copyOut(src, dst.fb, dst.w, dst.h, false);
   }
 
   function draw() {
@@ -213,10 +230,18 @@ void main() {
       whole = HXA.Frame.framing();
     const [sw, sh] = stackSize(w, h, whole);
     const [layers, spare] = stack(sw, sh);
-    const [out] = picture(layers, spare);
-    if (sw === w && sh === h && HXA.Frame.isIdentity() && !whole) copyOut(out, null, w, h, false);
-    else frameOut(out, null, w, h, whole);
+    const [out] = HXA.History.screen(ctx, layers, spare); // the done lines from the bake, the live steps on top
+    const view = HXA.Frame.zoomWindow();
+    if (sw === w && sh === h && HXA.Frame.isIdentity() && !whole && view[2] === 1) copyOut(out, null, w, h, false);
+    else frameOut(out, null, w, h, whole, view);
     HXA.Compositor.lastMs = performance.now() - t0;
+  }
+
+  // the zoom the picture is worked out at: the next step up from the view's zoom, so a pinch re-works it only when it
+  // passes a step (and the bake is kept between steps)
+  function zoomStep() {
+    const z = HXA.Frame.zoomNow();
+    return DB.adjust.zoom.steps.find(k => k >= z - 1e-6) || DB.adjust.zoom.max;
   }
 
   // a true draw time: each draw waits for the graphics chip to finish (one pixel read back), median of ten
@@ -246,7 +271,8 @@ void main() {
     try {
       for (const e of effects) {
         const [layers, spare] = stackInto(a, b);
-        const [res] = HXA.FX.run(ctx, [e], layers, spare);
+        // your picture as the list has it, with this effect on top (α0.5)
+        const [res] = HXA.History.run(ctx, HXA.History.doneSteps().concat([{ kind: 'effect', e }]), layers, spare);
         const px = new Uint8ClampedArray(w * h * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -271,9 +297,9 @@ void main() {
       out = [];
     try {
       for (const r of recipes) {
-        let [from, to] = stackInto(a, b);
-        [from, to] = HXA.Adjust.run(ctx, r.adj, from, to, true);
-        const [res] = HXA.FX.run(ctx, r.effects, from, to);
+        const [layers, spare] = stackInto(a, b);
+        const steps = r ? HXA.History.ofRecipe(r, true) : []; // null: no look (the 'none' at the front)
+        const [res] = HXA.History.run(ctx, HXA.History.doneSteps().concat(steps), layers, spare);
         const px = new Uint8ClampedArray(w * h * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -417,6 +443,7 @@ void main() {
     ctx = HXA.GL.create(canvas);
     HXA.FX.reset();
     HXA.Adjust.reset();
+    HXA.History.reset();
     frameProg = null;
     P.state.plates.forEach(p => (p.tex = null));
     pingA = pingB = null;
@@ -447,6 +474,7 @@ void main() {
     maskUniforms,
     previews,
     lookPreviews,
+    copyInto,
     placeOf: i => (i === 0 ? [1, 1, 0, 0] : place(P.state.plates[i], P.state.plates[0])),
     free: t => HXA.GL.free(ctx, t),
     maxSize: () => ctx.maxSize,

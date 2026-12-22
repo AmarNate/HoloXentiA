@@ -25,22 +25,28 @@ window.HXA = window.HXA || {};
     svg.setAttribute('height', Li.L.H);
     svg.innerHTML = '';
     if (!P.state.plates.length) return;
+    zoomReadout();
     if (mode === 'mask') shutterLines(svg, p);
     if (mode === 'save') cropGuide(svg, p);
     if (HXA.Frame.framing()) frameLines(svg, p);
     if (ring) brushRing(svg, ring);
     const z = zoomSelected();
     if (mode === 'effects' && z) centreRing(svg, p, z.centre);
+    // the lines stay on the photo: zoomed in, a mask's oval can reach past its edges (α0.5)
+    svg.innerHTML =
+      `<defs><clipPath id="onPhoto"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"/></clipPath></defs>` +
+      `<g clip-path="url(#onPhoto)">${svg.innerHTML}</g>`;
   }
 
-  // a stack point on the screen (stage units)
+  // a stack point on the screen (stage units), through the zoom's window (α0.5)
   function onScreen(p, x, y) {
-    const [u, v] = HXA.Frame.toShown(x, y, HXA.Frame.framing());
-    return [p.x + u * p.w, p.y + v * p.h];
+    const [u, v] = HXA.Frame.toShown(x, y, HXA.Frame.framing()),
+      [sx, sy] = HXA.Frame.shownToScreen(u, v);
+    return [p.x + sx * p.w, p.y + sy * p.h];
   }
 
-  // stage units per photo pixel on what is shown
-  const perPixel = p => p.w / HXA.Frame.size(HXA.Frame.framing()).w;
+  // stage units per photo pixel on what is shown (zoomed in, each pixel is bigger on the screen)
+  const perPixel = p => (p.w * HXA.Frame.zoomNow()) / HXA.Frame.size(HXA.Frame.framing()).w;
 
   // the crop while framing: dashed, a thirds grid in the beam's light, a lit corner to hold at each corner
   function frameLines(svg, p) {
@@ -115,6 +121,20 @@ window.HXA = window.HXA || {};
       `fill="none" stroke="var(--core)" stroke-width="1" stroke-dasharray="4 3" style="filter: drop-shadow(0 0 2px rgba(var(--beam),0.9))"/>`;
   }
 
+  // the zoom's readout above the photo, only while zoomed in; a tap on it brings the whole picture back
+  function zoomReadout() {
+    const b = document.getElementById('zoomBtn'),
+      z = HXA.Frame.zoomNow();
+    if (!b) return;
+    b.hidden = z <= 1 || !P.state.plates.length;
+    // it takes guide's place in the top bar while zoomed in (the photo can reach up under the bar's line; nothing may
+    // sit on it); guide is back the moment the whole picture is, and the X's hold opens it any time
+    document.getElementById('guideBtn').style.visibility = b.hidden ? '' : 'hidden';
+    if (b.hidden) return;
+    b.textContent = 'zoom ' + Math.round(z * 100) + ' %';
+    b.style.top = Li.L.topY + 'px';
+  }
+
   // ── 2. hands on the photo ───────────────────────────────────────
 
   const pts = new Map();
@@ -135,15 +155,16 @@ window.HXA = window.HXA || {};
       shutter: st.mode === 'mask' && HXA.App.maskOwner().mask ? { ...HXA.App.maskOwner().mask } : null,
       centre: zoomSelected() ? { ...zoomSelected().centre } : null,
       crop: { ...st.crop },
+      view: { ...st.view },
       pts: [...pts.values()].map(v => ({ ...v }))
     };
   }
 
-  // where a finger is on what is shown, 0..1 across the photo on screen
+  // where a finger is on what is shown (0..1 across the shown picture), through the zoom's window
   function shownAt(e) {
     const k = Li.L.s,
       p = Li.L.plate;
-    return [(e.clientX / k - p.x) / p.w, (e.clientY / k - p.y) / p.h];
+    return HXA.Frame.screenToShown((e.clientX / k - p.x) / p.w, (e.clientY / k - p.y) / p.h);
   }
 
   const painting = () => HXA.Frame.above() && !HXA.Frame.framing();
@@ -176,21 +197,112 @@ window.HXA = window.HXA || {};
       base = P.state.plates[0],
       [u, v] = shownAt(e),
       [x, y] = HXA.Frame.toStack(u, v, false),
-      r = ((b.size / 2) * HXA.Frame.size(false).w) / p.w / Math.min(base.W, base.H),
+      // the ring stays finger-size on the screen, so zoomed in the stroke is finer on the photo (α0.5)
+      r = ((b.size / 2) * HXA.Frame.size(false).w) / (p.w * HXA.Frame.zoomNow()) / Math.min(base.W, base.H),
       a = (b.strength / 100) * 0.12;
     if (first || !lastPaint) HXA.Adjust.dab(b.mode, x, y, r, a);
     else HXA.Adjust.stroke(b.mode, lastPaint[0], lastPaint[1], x, y, r, a);
     lastPaint = [x, y];
-    ring = { x: p.x + u * p.w, y: p.y + v * p.h, r: b.size / 2 };
+    const [sx, sy] = HXA.Frame.shownToScreen(u, v);
+    ring = { x: p.x + sx * p.w, y: p.y + sy * p.h, r: b.size / 2 };
     drawOver(P.state.mode);
     HXA.Compositor.request();
   }
 
+  // the controls in the deck: a press that starts on one of these belongs to it (app.js reads it for the pull-down)
+  const CONTROLS = 'button, .track, .dial, .picks, .strip, input, [role="slider"]';
+  const REACH = 30; // stage px: a fingertip's reach round a centre he drags
+
+  // the centre he drags, where it is on the screen: the selected effect's centre, or the open mask's middle
+  function grabPoint() {
+    const p = Li.L.plate,
+      mode = P.state.mode,
+      z = zoomSelected();
+    if (mode === 'effects' && z) return onScreen(p, z.centre.x, z.centre.y);
+    const m = mode === 'mask' && HXA.App.maskOwner() && HXA.App.maskOwner().mask;
+    return m ? onScreen(p, m.cx, m.cy) : null;
+  }
+
+  // a centre that went under the deck stays in reach: a press on the deck's bare surface right on it grabs it
+  // (α0.4.1a: dragged down under the deck, the target could be seen through the glass but never picked up again)
+  // On a word in the deck (apply, cancel…) a tap stays the word's; only a press that then moves becomes the drag.
+  // Sliders, dials and the picks keep every press: they are drags themselves.
+  let grabbed = false,
+    pending = null; // a press on a word right on the centre, waiting to see if it moves
+  const TAP_SLOP = 8; // stage px a finger may wander and still be a tap
+
+  // A dial, the picks and the strip turn sideways: over the centre, a press there that goes up or down instead is
+  // the centre's (his report, 20 Dec 2026: the target stuck behind a deck element). A slider is never shared: it
+  // takes its value the moment it is pressed.
+  function grabUnderDeck(e) {
+    pending = null;
+    if (!P.state.plates.length || !e.target.closest('#beam')) return;
+    const ctl = e.target.closest(CONTROLS),
+      sideways = !!ctl && !!ctl.closest('.dial, .picks, .strip'),
+      word = !!ctl && ctl.tagName === 'BUTTON' && !sideways;
+    if (ctl && !word && !sideways) return;
+    const at = grabPoint(),
+      k = Li.L.s;
+    if (!at || Math.hypot(e.clientX / k - at[0], e.clientY / k - at[1]) > REACH) return;
+    if (ctl) pending = Object.assign(e, { upDown: sideways });
+    else take(e);
+  }
+
+  // the press becomes his hold on the centre: the photo's layer takes the finger from where it first came down
+  let taken = null, // a finger taken from a deck control: its moves and its lift no longer reach that control
+    swallowUntil = 0; // and the click the browser may still send after its lift is not that control's either
+  function take(e, fromControl) {
+    grabbed = true;
+    taken = fromControl ? e.pointerId : null;
+    down(e);
+  }
+
+  function pendingMove(e) {
+    if (!pending || e.pointerId !== pending.pointerId) return;
+    const k = Li.L.s,
+      dx = Math.abs(e.clientX - pending.clientX) / k,
+      dy = Math.abs(e.clientY - pending.clientY) / k;
+    if (Math.hypot(dx, dy) <= TAP_SLOP) return;
+    const first = pending;
+    pending = null;
+    if (first.upDown && dx >= dy) return; // sideways on a dial or the picks: the control's turn, as ever
+    take(first, true);
+    e.stopPropagation();
+  }
+
+  // a double tap on the photo (not while painting or framing) brings the whole picture back (α0.5)
+  let lastTap = null;
+  function doubleTap(e) {
+    const t = performance.now(),
+      was = lastTap;
+    lastTap = { t, x: e.clientX, y: e.clientY };
+    if (!was || t - was.t > 320 || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 30 * Li.L.s) return false;
+    if (painting() || HXA.Frame.framing() || HXA.Frame.zoomNow() <= 1) return false;
+    lastTap = null;
+    fitWhole();
+    return true;
+  }
+
+  function fitWhole() {
+    HXA.Frame.setZoom(1, 0.5, 0.5);
+    HXA.App.changed('picture');
+  }
+
   function down(e) {
     if (!P.state.plates.length) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // the first finger of a new touch: nothing else can be down, so any finger still listed was lost on the way (on
+    // the iPhone a grab begun on the deck could leave one behind, and the next one-finger drag read as a pinch: his
+    // report 20 Dec 2026)
+    if (e.isPrimary) pts.clear();
+    try {
+      document.getElementById('touch').setPointerCapture(e.pointerId);
+    } catch {
+      /* this browser keeps the finger where it came down; the document hears it lift either way */
+    }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     start = snapshot();
+    if (pts.size > 1) lastPaint = ring = null; // a second finger ends the stroke (review, α0.5): no line across the photo
+    if (pts.size === 1 && doubleTap(e)) return;
     if (P.state.mode !== 'adjust') return;
     if (HXA.Frame.framing()) {
       const [u, v] = shownAt(e);
@@ -208,17 +320,24 @@ window.HXA = window.HXA || {};
     const k = Li.L.s,
       pw = Li.L.plate.w * k,
       ph = Li.L.plate.h * k;
+    // two fingers zoom and move the view (α0.5), except on an upper layer, where a pinch sizes the layer
+    if (pts.size > 1 && start.pts.length > 1 && !(mode === 'layers' && st.sel > 0) && !HXA.Frame.framing() && mode !== 'save')
+      return pinchZoom(k);
     const a = start.pts[0],
-      now = [...pts.values()][0];
-    const du = (now.x - a.x) / pw,
-      dv = (now.y - a.y) / ph,
+      now = [...pts.values()][0],
+      z = HXA.Frame.zoomNow(),
+      p0 = Li.L.plate;
+    const du = (now.x - a.x) / pw / z,
+      dv = (now.y - a.y) / ph / z,
       whole = HXA.Frame.framing(),
-      [dx, dy] = HXA.Frame.deltaToStack(du, dv, whole); // the photo's own units, through any crop or turn
+      from = HXA.Frame.screenToShown((a.x / k - p0.x) / p0.w, (a.y / k - p0.y) / p0.h),
+      [dx, dy] = HXA.Frame.deltaToStack(du, dv, whole, from); // the photo's own units, through crop, turn and tip
     if (mode === 'adjust') {
       if (whole && start.grab) moveCrop(start, du, dv);
       else if (painting() && pts.size === 1) return paint(e, false);
       return;
     }
+    if ((mode === 'mask' && start.shutter) || (mode === 'effects' && start.centre)) dragging(true);
     if (mode === 'mask' && start.shutter) {
       const m = HXA.App.maskOwner().mask;
       m.cx = clamp(start.shutter.cx + dx, 0, 1);
@@ -241,6 +360,31 @@ window.HXA = window.HXA || {};
       }
     } else return;
     HXA.App.changed(mode === 'save' ? 'crop' : 'picture');
+  }
+
+  // while a target (an effect's centre, a mask's oval) moves under the finger, the deck fades out of its way, and comes
+  // back when the finger lifts; nothing is closed or thrown away (his pick, 20 Dec 2026)
+  function dragging(on) {
+    document.getElementById('stage').classList.toggle('placing', !!on && pts.size === 1);
+  }
+
+  // the pinch: the zoom follows the fingers' spread, and the spot under their middle stays under it
+  function pinchZoom(k) {
+    const p = Li.L.plate,
+      v0 = start.view,
+      [a, b] = start.pts,
+      [c, d] = [...pts.values()],
+      frac = (q, r) => [((q.x + r.x) / 2 / k - p.x) / p.w, ((q.y + r.y) / 2 / k - p.y) / p.h],
+      [s0x, s0y] = frac(a, b),
+      [s1x, s1y] = frac(c, d),
+      z0 = Math.max(1, v0.z),
+      z1 = (z0 * spread()) / spread(start.pts),
+      // the shown spot under the fingers' middle when they came down, through the window as it was then
+      qx = v0.cx - 0.5 / z0 + s0x / z0,
+      qy = v0.cy - 0.5 / z0 + s0y / z0,
+      zc = Math.max(1, Math.min(HXA.DB.adjust.zoom.max, z1));
+    HXA.Frame.setZoom(zc, qx - s1x / zc + 0.5 / zc, qy - s1y / zc + 0.5 / zc);
+    HXA.App.changed('picture');
   }
 
   // the crop under his hands: a corner drag sizes it from the opposite corner (holding the shape if one is
@@ -277,7 +421,10 @@ window.HXA = window.HXA || {};
   }
 
   function up(e) {
+    if (pts.has(e.pointerId) && pts.size > 1) lastPaint = null; // a finger lifting mid-pinch starts a fresh stroke
     pts.delete(e.pointerId);
+    dragging(false);
+    if (!pts.size) grabbed = false;
     start = pts.size ? snapshot() : null;
     if (!pts.size && (ring || lastPaint)) {
       ring = null;
@@ -296,7 +443,46 @@ window.HXA = window.HXA || {};
     t.addEventListener('pointermove', moved);
     t.addEventListener('pointerup', up);
     t.addEventListener('pointercancel', up);
+    t.addEventListener('lostpointercapture', up); // a finger the layer lost never stays behind as a stale point
+    document.addEventListener('pointerdown', grabUnderDeck, true);
+    document.addEventListener(
+      'click',
+      e => {
+        if (performance.now() > swallowUntil) return;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      true
+    );
+    document.addEventListener('pointermove', pendingMove, true);
+    // a finger the photo's layer could not take to itself (the iPhone keeps a finger on the element it came down on)
+    // still moves what it holds: its moves are heard on the document
+    document.addEventListener(
+      'pointermove',
+      e => {
+        if (e.target === document.getElementById('touch') || !pts.has(e.pointerId)) return;
+        if (taken === e.pointerId) e.stopPropagation(); // the dial under it never turns while it holds the centre
+        moved(e);
+      },
+      true
+    );
+    // a finger lifting anywhere is let go, wherever the browser sent it (the deck, a word, the photo)
+    document.addEventListener(
+      'pointerup',
+      e => {
+        pending = null;
+        if (taken === e.pointerId) {
+          taken = null;
+          swallowUntil = performance.now() + 80; // the browser's own click follows the lift at once; a real tap after it is a tap
+          e.stopPropagation(); // a lift after moving the centre is never a tap on the word or the dial's name
+        }
+        if (pts.has(e.pointerId)) up(e);
+      },
+      true
+    );
+    // a finger the browser took back (a cancel sent to another element) is let go here too, never left holding
+    document.addEventListener('pointercancel', e => (pending = null) || (pts.has(e.pointerId) && up(e)), true);
   }
 
-  HXA.Touch = { init, drawOver, placeTouch };
+  HXA.Touch = { init, drawOver, placeTouch, fitWhole, CONTROLS, grabbing: () => grabbed };
 })();

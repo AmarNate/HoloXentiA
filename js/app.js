@@ -21,6 +21,7 @@ window.HXA = window.HXA || {};
   let backArmed = 0,
     busy = false,
     lastSection = 'layers',
+    hiddenFrom = null, // (α0.4.1a) the mode the deck was hidden from, so it comes back exactly there, trial and all
     shots = null, // the picks' previews, made when the effects open
     lookShotsCache = null, // the looks' previews, made when the looks open
     shape = '', // the photo's place on screen last laid out (framing, above the deck, its shape)
@@ -40,8 +41,14 @@ window.HXA = window.HXA || {};
     sectionButtons();
     $('guideBtn').addEventListener('click', () => HXA.Guide.open());
     $('save').addEventListener('click', () => {
-      if (P.state.plates.length) setMode('save');
+      if (!P.state.plates.length) return;
+      // something still being tried: save asks first (his pick, 20 Dec 2026)
+      if (pendingName()) return askSave();
+      setMode('save');
     });
+    $('zoomBtn').addEventListener('click', () => HXA.Touch.fitWhole());
+    $('undo').addEventListener('click', () => undoRedo('undo'));
+    $('redo').addEventListener('click', () => undoRedo('redo'));
     $('back').addEventListener('click', back);
     $('pick').addEventListener('change', e => loadFiles(e.target.files, true));
     $('add').addEventListener('change', e => loadFiles(e.target.files, false));
@@ -60,11 +67,16 @@ window.HXA = window.HXA || {};
       $('pick').click();
       return;
     }
-    setMode(P.state.mode === 'closed' ? lastSection : 'closed');
+    setMode(P.state.mode === 'closed' ? reopenTo() : 'closed');
   }
 
-  // the deck by hand: a mostly-downward swipe that starts anywhere on the deck pulls it back into the X; with the deck
-  // down, a swipe up from the X's row brings it back (the X and the section words do the same by tap)
+  // where the deck comes back to: the mode it was hidden from (a trial kept on), else the last section
+  function reopenTo() {
+    return hiddenFrom || lastSection;
+  }
+
+  // the deck by hand: a mostly-downward swipe that starts on the deck's bare surface (never on a control) pulls it
+  // back into the X; with the deck down, a swipe up from the X's row brings it back (the X and the words do the same)
   function raiseBySwipe() {
     let start = null;
     document.addEventListener('pointerdown', e => {
@@ -73,6 +85,9 @@ window.HXA = window.HXA || {};
         open = P.state.mode !== 'closed';
       start = null;
       if (!P.state.plates.length || !$('guide').hidden) return;
+      // a press on a control (or on a centre under the deck) belongs to it, never to the pull-down (α0.4.1a: a finger
+      // sliding off a slider pulled the deck down and threw the effect away, his report 18 Dec 2026)
+      if (open && (e.target.closest(HXA.Touch.CONTROLS) || HXA.Touch.grabbing())) return;
       if (open ? y > L.deckTop && y < L.deckBottom : y > L.xY - 50) start = { x: e.clientX, y: e.clientY, open };
     });
     document.addEventListener('pointerup', e => {
@@ -80,7 +95,7 @@ window.HXA = window.HXA || {};
       const dx = Math.abs(e.clientX - start.x) / Li.L.s,
         dy = (e.clientY - start.y) / Li.L.s;
       if (start.open && dy > 50 && dy > dx * 1.5) setMode('closed');
-      else if (!start.open && -dy > 36) setMode(lastSection);
+      else if (!start.open && -dy > 36) setMode(reopenTo());
       start = null;
     });
   }
@@ -96,7 +111,10 @@ window.HXA = window.HXA || {};
       b.setAttribute('aria-label', HXA.Terms.name(id) + ': ' + HXA.Terms.hint(id));
       b.addEventListener('click', () => {
         if (!P.state.plates.length) return tapX();
-        setMode(P.state.mode === id ? 'closed' : id);
+        const st = P.state;
+        // the deck hidden from this same section comes back where it was; another section is a new start
+        if (st.mode === 'closed' && hiddenFrom && sectionOf(hiddenFrom) === id) return setMode(hiddenFrom);
+        setMode(sectionOf(st.mode) === id ? 'closed' : id); // the lit word hides the deck, from a mask too
       });
       box.appendChild(b);
     });
@@ -183,6 +201,20 @@ window.HXA = window.HXA || {};
     $('save').style.top = L.topY + 'px';
     $('save').style.right = '12px';
     $('back').hidden = $('save').hidden = !has;
+    // undo · redo either side of guide, each with how many lines it can walk (α0.5); back's 'start over?' takes the room
+    [
+      ['undo', HXA.History.canUndo(), 'right', 402 - 152],
+      ['redo', HXA.History.canRedo(), 'left', 250]
+    ].forEach(([id, n, side, at]) => {
+      const b = $(id);
+      b.hidden = !has || (id === 'undo' && !!backArmed);
+      b.style.top = L.topY + 'px';
+      b.style[side] = at + 'px';
+      b.textContent = id + ' ' + n;
+      b.disabled = !n;
+      b.className = 'word top off' + (n ? '' : ' dim');
+      b.setAttribute('aria-label', (id === 'undo' ? 'Undo: take back the last line, ' : 'Redo: bring back a line, ') + n + ' to go');
+    });
     $('back').className = 'word top ' + (backArmed ? 'lit' : 'off');
     $('back').textContent = backArmed ? 'start over?' : 'back';
     $('save').className = 'word top ' + (st.mode === 'save' ? 'lit' : 'off');
@@ -200,9 +232,20 @@ window.HXA = window.HXA || {};
     const st = P.state,
       was = st.mode;
     if (!st.plates.length) return;
+    // hiding the deck (pulled down or the X) throws nothing away: the trial or the look stays on the picture and
+    // the deck comes back to it (his ruling, 18 Dec 2026, α0.4.1a); only cancel, back or another section drops it
+    const hiding = m === 'closed',
+      from = was === 'closed' ? hiddenFrom : was;
+    if (!hiding) hiddenFrom = null;
+    else if (was !== 'closed') hiddenFrom = pendingName() ? was : null;
     // a trial is kept only by apply: leaving its section throws it away (his ruling, 5 Dec 2026)
-    if (st.trial && !(st.trial.kind === 'effect' && m === 'effects') && !(st.trial.kind === 'mask' && m === 'mask')) dropTrial();
-    const lookDropped = !!st.look && m !== 'looks';
+    const keeps = hiding || (st.trial && st.trial.kind === 'effect' ? m === 'effects' : m === 'mask');
+    if (st.trial && !keeps) dropTrial();
+    // adjust's waiting changes stay while he moves between its groups; leaving adjust throws them away (his pick,
+    // 20 Dec 2026), like a trial
+    if (!hiding && from === 'adjust' && m !== 'adjust') dropAdjust();
+    st.asking = false;
+    const lookDropped = !!st.look && m !== 'looks' && !hiding;
     if (lookDropped) dropLook();
     if (m === 'looks' && was !== 'looks') lookShotsCache = null;
     if (st.comparing) st.comparing = false;
@@ -241,13 +284,8 @@ window.HXA = window.HXA || {};
     note('loading');
     if (!P.state.plates.length) freshPicture();
     try {
-      for (const f of files) {
-        if (P.state.plates.length >= DB.limits.plates) {
-          note('four layers for now');
-          break;
-        }
-        P.addPlate(await P.load(f));
-      }
+      // no cap on layers (his ruling, 19 Dec 2026): the four-layer limit went with the four-effect one
+      for (const f of files) P.addPlate(await P.load(f));
       note('');
     } catch {
       note('could not open that picture');
@@ -299,6 +337,7 @@ window.HXA = window.HXA || {};
     if (P.state.plates.length && P.state.plates[0] !== base) {
       P.state.frame = P.freshFrame();
       HXA.Adjust.forgetStrokes();
+      HXA.History.forgetPhoto(); // the frame lines and light's strokes were made on the old photo; the rest stays
       lookShotsCache = null;
     }
     HXA.Beam.clearActions();
@@ -317,15 +356,12 @@ window.HXA = window.HXA || {};
 
   // a pick tapped: the effect goes on as a trial (on the picture, every slider live); apply keeps it, cancel or
   // leaving throws it away; another pick tapped while trying swaps the trial
+  // α0.5: no cap (the history bakes every applied effect, so the count no longer costs a thing); an effect already
+  // applied is tried again with the settings it was last applied with, so 'apply again' is one tap
   function tryEffect(id) {
     const st = P.state;
     if (st.trial) dropTrial();
-    if (st.effects.length >= DB.limits.effects) {
-      note('four effects for now');
-      setTimeout(() => note(''), 2000);
-      return;
-    }
-    const e = makeEffect(id);
+    const e = startEffect(id);
     e.trial = true;
     st.trial = { kind: 'effect', e, sel: st.fxSel };
     st.effects.push(e);
@@ -334,20 +370,41 @@ window.HXA = window.HXA || {};
     changed('picture');
   }
 
-  // apply: the trial joins the stack (an effect gets its number; a mask stays as it is now)
+  // a new effect as a tap tries it: with the settings it was last applied with, if it was
+  function startEffect(id) {
+    const e = makeEffect(id),
+      last = lastApplied(id);
+    if (last) Object.assign(e, { v: HXA.History.copy(last.v), param: last.param, centre: { ...last.centre } });
+    return e;
+  }
+
+  // the settings an effect was last applied with (the newest done line for it), or null
+  function lastApplied(id) {
+    const d = HXA.History.done();
+    for (let i = d.length - 1; i >= 0; i--) if (d[i].kind === 'effect' && d[i].e.id === id) return d[i].e;
+    return null;
+  }
+
+  // apply: the effect being tried becomes a line in the history with its settings and its mask (α0.5);
+  // a mask's apply keeps the mask as it is now and goes back to what it belongs to
   function applyTrial() {
     const st = P.state,
       t = st.trial;
     if (!t) return;
-    st.trial = null;
+    st.trial = t.under || null;
     if (t.kind === 'effect') {
-      delete t.e.trial;
+      const e = HXA.History.copy(t.e);
+      delete e.trial;
+      HXA.History.add({ kind: 'effect', e });
+      st.effects = [];
+      st.fxSel = 0;
       shots = null;
       changed('picture');
     } else closeMask();
   }
 
-  // cancel, or leaving without apply: the picture goes back exactly as it was
+  // cancel, or leaving without apply: the picture goes back exactly as it was (leaving drops a mask being tried on an
+  // effect being tried, and the effect with it)
   function dropTrial() {
     const st = P.state,
       t = st.trial;
@@ -356,12 +413,29 @@ window.HXA = window.HXA || {};
     if (t.kind === 'effect') {
       st.effects.splice(st.effects.indexOf(t.e), 1);
       st.fxSel = Math.max(0, Math.min(t.sel, st.effects.length - 1));
-    } else t.owner.mask = t.before;
+    } else {
+      t.owner.mask = t.before;
+      if (t.under) {
+        st.trial = t.under;
+        if (st.mode === 'mask') st.mode = 'effects';
+        return dropTrial();
+      }
+      // α0.4.1a: a brand-new mask thrown away has nothing left to show in the mask rows (on α0.4.1 the redraw read the
+      // gone mask and stopped with a page error), so the deck steps back to the mask's owner first
+      if (st.mode === 'mask') st.mode = sectionOf('mask');
+    }
     changed('picture');
   }
 
+  // cancel: a mask goes back to what it was and the deck to its owner (an effect being tried stays tried)
   function cancelTrial() {
-    const t = P.state.trial;
+    const st = P.state,
+      t = st.trial;
+    if (t && t.kind === 'mask' && t.under) {
+      t.owner.mask = t.before;
+      st.trial = t.under;
+      return closeMask();
+    }
     dropTrial();
     if (t && t.kind === 'mask') closeMask();
   }
@@ -385,9 +459,10 @@ window.HXA = window.HXA || {};
     if (!base) return [];
     const w = 108,
       h = Math.max(1, Math.round((w * base.H) / base.W));
+    // each with the settings a tap would try it with: being tried, else last applied, else its starting ones
     const list = DB.effectOrder.map(id => {
       const own = st.effects.find(e => e.id === id);
-      return own ? { ...own, hidden: false } : makeEffect(id);
+      return own ? { ...own, hidden: false } : startEffect(id);
     });
     shots = HXA.Compositor.previews(list, w, h);
     return shots;
@@ -399,18 +474,6 @@ window.HXA = window.HXA || {};
     if (!d) return 0;
     const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
     return Math.round(h * 60);
-  }
-
-  function selectEffect(i) {
-    const st = P.state;
-    if (st.trial) {
-      const t = st.effects[i];
-      dropTrial();
-      i = Math.max(0, st.effects.indexOf(t));
-    }
-    st.fxSel = i;
-    if (st.mode === 'mask' && st.maskOf === 'effect' && !st.effects[i].mask) st.mode = 'effects';
-    changed('picture');
   }
 
   function setEffectParam(k) {
@@ -438,26 +501,6 @@ window.HXA = window.HXA || {};
     HXA.Compositor.request();
   }
 
-  // up runs it later (higher in the list), down earlier
-  function effectAction(i, a) {
-    const st = P.state,
-      list = st.effects;
-    if (a === 'up' || a === 'down') {
-      const j = i + (a === 'up' ? 1 : -1);
-      if (j >= 0 && j < list.length) {
-        [list[i], list[j]] = [list[j], list[i]];
-        st.fxSel = j;
-      }
-    } else if (a === 'hide' || a === 'show') list[i].hidden = a === 'hide';
-    else if (a === 'remove') {
-      shots = null;
-      list.splice(i, 1);
-      st.fxSel = Math.max(0, Math.min(st.fxSel, list.length - 1));
-    }
-    HXA.Beam.clearActions();
-    changed('picture');
-  }
-
   // ── 4. the mask ─────────────────────────────────────────────────
 
   // the layer or effect whose mask is open
@@ -466,11 +509,15 @@ window.HXA = window.HXA || {};
     return st.maskOf === 'layer' ? st.plates[st.sel] : st.effects[st.fxSel];
   }
 
+  // α0.5: a mask on an effect is opened while the effect is being tried, so it goes into the history with it; the
+  // mask is tried over the effect's trial (under) and its apply / cancel come back to that trial
   function openMask(kind) {
     const st = P.state;
     st.maskOf = kind;
     const o = maskOwner();
-    st.trial = { kind: 'mask', owner: o, before: o.mask ? { ...o.mask } : null };
+    if (!o) return;
+    const under = st.trial && st.trial.kind === 'effect' ? st.trial : null;
+    st.trial = { kind: 'mask', owner: o, before: o.mask ? { ...o.mask } : null, under };
     if (!o.mask) o.mask = P.newMask();
     setMode('mask');
   }
@@ -519,9 +566,11 @@ window.HXA = window.HXA || {};
     changed('picture');
   }
 
+  // remove: the mask goes; a mask on an effect being tried hands the deck back to that trial (review, α0.5)
   function removeShutter() {
+    const t = P.state.trial;
     maskOwner().mask = null;
-    P.state.trial = null;
+    P.state.trial = t && t.kind === 'mask' ? t.under || null : null;
     closeMask();
   }
 
@@ -573,6 +622,17 @@ window.HXA = window.HXA || {};
   function back() {
     const st = P.state;
     if (st.mode === 'mask') return cancelTrial();
+    // back throws a trial or a tried look away, also one kept on while the deck was hidden (ruling 18 Dec 2026)
+    if (st.trial || st.look || adjustWaiting()) {
+      if (st.trial) dropTrial();
+      if (st.look) cancelLook();
+      if (adjustWaiting()) {
+        dropAdjust();
+        changed('layout');
+      }
+      hiddenFrom = null;
+      if (st.mode === 'closed') return; // the deck is already down: back took the trial off, nothing more
+    }
     if (st.mode !== 'closed') {
       setMode('closed');
       return;
@@ -612,8 +672,11 @@ window.HXA = window.HXA || {};
     st.adj = P.freshAdjust();
     st.frame = P.freshFrame();
     st.look = null;
+    st.asking = false;
     st.comparing = false;
+    st.view = { z: 1, cx: 0.5, cy: 0.5 };
     HXA.Adjust.forgetStrokes();
+    HXA.History.clear();
     lookShotsCache = null;
   }
 
@@ -644,12 +707,15 @@ window.HXA = window.HXA || {};
   function adjChanged(id) {
     const st = P.state,
       f = st.frame;
+    const a = HXA.History.frame(); // α0.5: the frame's dot means away from the frame applied last
     if (id === 'dodge') return HXA.Adjust.painted();
     if (id === 'grading') return AD.tones.some(t => st.adj.grade[t].a > 0);
-    if (id === 'crop') return f.crop.x !== 0 || f.crop.y !== 0 || f.crop.w !== 1 || f.crop.h !== 1;
-    if (id === 'straighten') return f.angle !== 0;
-    if (id === 'rotate') return f.rot !== 0;
-    if (id === 'flip') return f.flip;
+    if (id === 'crop') return JSON.stringify(f.crop) !== JSON.stringify(a.crop) || f.ratio !== a.ratio;
+    if (id === 'straighten') return f.angle !== a.angle;
+    if (id === 'rotate') return f.rot !== a.rot;
+    if (id === 'flip') return f.flip !== a.flip;
+    if (id === 'vertical') return (f.pv || 0) !== (a.pv || 0);
+    if (id === 'horizontal') return (f.ph || 0) !== (a.ph || 0);
     const q = optionOf(id);
     return !!q && st.adj[id] !== q[3];
   }
@@ -674,6 +740,100 @@ window.HXA = window.HXA || {};
     const st = P.state;
     st.adj = P.freshAdjust();
     changed('picture');
+  }
+
+  // ── 7b. apply per section (α0.5) ────────────────────────────────
+
+  // whether a group of adjust has changes waiting for its apply
+  function groupWaiting(g) {
+    if (g === 'frame') return JSON.stringify(P.state.frame) !== JSON.stringify(HXA.History.frame());
+    return AD[g].some(([id]) => adjChanged(id));
+  }
+  const adjustWaiting = () => AD.groups.some(groupWaiting);
+
+  // apply a group: its changes become one line in the history and its sliders rest at their start for the next round
+  // (his ruling, 18 Dec 2026, replacing adjust-is-live); light keeps the dodge & burn painted with it
+  function applyAdjust(g) {
+    const st = P.state;
+    if (!groupWaiting(g)) return;
+    if (g === 'frame') HXA.History.add({ kind: 'frame', frame: HXA.History.copy(st.frame) });
+    else {
+      const adj = P.freshAdjust(),
+        rest = P.freshAdjust();
+      AD[g].forEach(([id, , , , unit]) => {
+        if (unit === 'grade') AD.tones.forEach(t => (adj.grade[t] = { ...st.adj.grade[t] }));
+        else if (unit !== 'brush') adj[id] = st.adj[id];
+      });
+      const strokes = g === 'light' ? HXA.Adjust.snapshot() : null;
+      HXA.History.add({ kind: 'adjust', section: g, adj, strokes });
+      AD[g].forEach(([id, , , , unit]) => {
+        if (unit === 'grade') AD.tones.forEach(t => (st.adj.grade[t] = rest.grade[t]));
+        else if (unit !== 'brush') st.adj[id] = rest[id];
+      });
+      if (strokes) HXA.Adjust.clearStrokes();
+    }
+    shots = lookShotsCache = null;
+    changed('picture');
+  }
+
+  // adjust's waiting changes thrown away: the sliders, the strokes and the frame back to what is applied
+  function dropAdjust() {
+    const st = P.state;
+    if (!adjustWaiting()) return;
+    st.adj = P.freshAdjust();
+    HXA.Adjust.clearStrokes();
+    st.frame = HXA.History.frame();
+    HXA.Export.clear();
+  }
+
+  // what is being tried and not applied yet, by name (save asks about it), or '' when nothing is
+  function pendingName() {
+    const st = P.state,
+      t = st.trial;
+    if (t && t.kind === 'effect') return HXA.Terms.name(t.e.id);
+    if (t && t.kind === 'mask') return 'mask';
+    if (st.look) return st.look.none ? 'none' : lookList()[st.look.at].name;
+    return adjustWaiting() ? 'adjust changes' : '';
+  }
+
+  // save while something is still being tried: the deck asks once (apply and save, or save without it)
+  function askSave() {
+    P.state.asking = pendingName();
+    if (P.state.mode === 'closed') {
+      hiddenFrom = hiddenFrom || lastSection;
+      P.state.mode = hiddenFrom;
+      bloom();
+    }
+    changed('rows');
+  }
+
+  // the answer: apply everything waiting (then save), or throw it away (then save), or stay
+  function answerSave(a) {
+    const st = P.state;
+    st.asking = false;
+    if (a === 'stay') return changed('rows');
+    if (a === 'apply') {
+      if (st.trial) applyTrial();
+      if (st.trial) applyTrial(); // a mask over an effect: the mask, then the effect
+      if (st.look) applyLook();
+      AD.groups.forEach(g => groupWaiting(g) && applyAdjust(g));
+    }
+    setMode('save'); // leaving drops whatever was not applied
+  }
+
+  // ── 7c. undo and redo (α0.5) ────────────────────────────────────
+
+  // walk the history one line back or forward; what is being tried stays on top
+  function undoRedo(way) {
+    const H = HXA.History;
+    if (busy) return; // a file being made reads the list as it was asked for (review, α0.5)
+    const keepFrame = groupWaiting('frame'); // a frame change waiting in adjust stays on top, like any trial
+    if (!(way === 'undo' ? H.undo() : H.redo())) return;
+    const st = P.state;
+    if (!keepFrame) st.frame = H.frame();
+    shots = lookShotsCache = null;
+    HXA.Export.clear();
+    changed('layout'); // a frame line may have changed where the photo sits
   }
 
   // hold to compare: the picture without adjust (and without the strokes) while held
@@ -736,6 +896,15 @@ window.HXA = window.HXA || {};
     HXA.Compositor.request();
   }
 
+  // perspective (α0.5): vertical or horizontal, both ways from the middle; the crop grows in so no empty corner shows
+  function setTip(k, v) {
+    HXA.Frame.setTip(k, Math.round(v));
+    const line = $('valueLine');
+    if (line) line.textContent = HXA.Beam.adjShown(Math.round(v), 'x');
+    HXA.Touch.drawOver(P.state.mode);
+    HXA.Compositor.request();
+  }
+
   function turnFrame() {
     HXA.Frame.turn();
     changed('picture');
@@ -757,8 +926,8 @@ window.HXA = window.HXA || {};
   function lookList() {
     const st = P.state;
     return st.yours
-      .map(y => ({ name: y.name, yours: true, recipe: y.recipe }))
-      .concat(DB.looks.map(([name, r]) => ({ name, yours: false, recipe: builtIn(r) })));
+      .map(y => ({ name: y.name, yours: true, recipe: y.recipe, ref: 'yours:' + y.uid }))
+      .concat(DB.looks.map(([name, r]) => ({ name, yours: false, recipe: builtIn(r), ref: 'look:' + name })));
   }
 
   // a built-in look as a recipe: adjust values from the defaults, grading, effects with their options
@@ -777,6 +946,14 @@ window.HXA = window.HXA || {};
   // a recipe at a strength (0..1): every adjust value and grading amount moves toward its default, each effect's
   // own strength option toward nothing
   function atStrength(rc, k) {
+    if (rc.steps)
+      return {
+        steps: rc.steps.map(s =>
+          s.kind === 'adjust'
+            ? { kind: 'adjust', adj: atStrength({ adj: s.adj, effects: [] }, k).adj }
+            : { kind: 'effect', e: atStrength({ adj: P.freshAdjust(), effects: [s.e] }, k).effects[0] }
+        )
+      };
     const zero = P.freshAdjust(),
       adj = P.freshAdjust();
     Object.keys(zero).forEach(key => {
@@ -800,65 +977,64 @@ window.HXA = window.HXA || {};
     if (!base) return [];
     const w = 108,
       h = Math.max(1, Math.round((w * base.H) / base.W));
-    lookShotsCache = HXA.Compositor.lookPreviews(
-      lookList().map(L => L.recipe),
-      w,
-      h
-    );
+    // the first is 'none': your picture as the list has it, with no look on top
+    lookShotsCache = HXA.Compositor.lookPreviews([null].concat(lookList().map(L => L.recipe)), w, h);
     return lookShotsCache;
   }
 
-  function putRecipe(rc) {
-    const st = P.state;
-    st.adj = rc.adj;
-    st.effects = rc.effects;
-    st.fxSel = 0;
-    shots = null;
-  }
+  // a look on the strip as the recipe laid on top, at a strength (0..1)
+  const lookRecipe = (at, k) => atStrength(lookList()[at].recipe, k);
 
-  // a look tapped: tried on the picture at full strength; another look tapped swaps the trial
-  function tryLook(i) {
+  // a look tapped: tried on top of everything, at full strength; another look tapped swaps the trial; at = -1 is
+  // 'none' (no look on top). α0.5: a look never replaces his adjust or his effects (his ruling, 18 Dec 2026)
+  function tryLook(at) {
     const st = P.state;
     if (st.trial) dropTrial();
-    const before = st.look ? st.look.before : { adj: JSON.parse(JSON.stringify(st.adj)), effects: st.effects, fxSel: st.fxSel };
-    st.look = { at: i, strength: 1, before };
-    putRecipe(atStrength(lookList()[i].recipe, 1));
+    st.look = at < 0 ? { none: true } : { at, strength: 1 };
     changed('picture');
   }
 
   function setLookStrength(k) {
     const st = P.state;
-    if (!st.look) return;
+    if (!st.look || st.look.none) return;
     st.look.strength = Math.round(k * 100) / 100;
-    putRecipe(atStrength(lookList()[st.look.at].recipe, st.look.strength));
     const line = $('valueLine');
     if (line) line.textContent = 'strength ' + Math.round(st.look.strength * 100) + ' %';
     HXA.Compositor.request();
   }
 
+  // apply: the look (or none) becomes a line; the newest look line is the one laid on top
   function applyLook() {
-    const st = P.state;
-    if (!st.look) return;
-    st.look = null;
-    lookShotsCache = null;
-    changed('picture');
-  }
-
-  // cancel, or leaving without apply: adjust and the effects go back exactly as they were
-  function dropLook() {
     const st = P.state,
       L = st.look;
     if (!L) return;
     st.look = null;
-    st.adj = L.before.adj;
-    st.effects = L.before.effects;
-    st.fxSel = L.before.fxSel;
-    shots = null;
+    if (L.none) HXA.History.add({ kind: 'look', none: true });
+    else {
+      const it = lookList()[L.at];
+      HXA.History.add({ kind: 'look', ref: it.ref, name: it.name, recipe: HXA.History.copy(it.recipe), strength: L.strength });
+    }
+    lookShotsCache = null;
+    changed('picture');
+  }
+
+  // cancel, or leaving without apply: the look being tried is gone, the one applied (if any) is back on top
+  function dropLook() {
+    P.state.look = null;
   }
 
   function cancelLook() {
     dropLook();
     changed('picture');
+  }
+
+  // the look applied now (the newest look line), as the strip's index; -1 for none; -2 when the look on top is one of
+  // yours that has since been removed (nothing on the strip is lit then; review, α0.5)
+  function lookApplied() {
+    const n = HXA.History.newest('look');
+    if (!n || n.none) return -1;
+    const i = lookList().findIndex(L => L.ref === n.ref);
+    return i < 0 ? -2 : i;
   }
 
   // what he has now (adjust and the effects) kept as a look of his own, on this phone
@@ -870,15 +1046,20 @@ window.HXA = window.HXA || {};
       return;
     }
     // saving while a look is tried keeps it: what is saved is what is on the screen
-    if (st.look) st.look = null;
+    if (st.look) applyLook();
     let n = 1;
     while (st.yours.some(y => y.name === 'yours ' + n)) n++;
-    const effects = st.effects.map(e => {
-      const c = JSON.parse(JSON.stringify(e));
-      delete c.trial;
-      return c;
-    });
-    st.yours.unshift({ name: 'yours ' + n, recipe: { adj: JSON.parse(JSON.stringify(st.adj)), effects } });
+    // α0.5: yours keeps the history's steps in his order (dodge & burn stay with the photo they were painted on)
+    const steps = HXA.History.done()
+      .filter(l => l.kind === 'adjust' || l.kind === 'effect')
+      .map(l => (l.kind === 'adjust' ? { kind: 'adjust', adj: HXA.History.copy(l.adj) } : { kind: 'effect', e: HXA.History.copy(l.e) }));
+    // the look on top goes in last, as its steps, so yours is what the screen shows
+    const L = HXA.History.newest('look');
+    if (L && !L.none)
+      HXA.History.ofRecipe(atStrength(L.recipe, L.strength)).forEach(x =>
+        steps.push(x.kind === 'adjust' ? { kind: 'adjust', adj: HXA.History.copy(x.adj) } : { kind: 'effect', e: HXA.History.copy(x.e) })
+      );
+    st.yours.unshift({ name: 'yours ' + n, recipe: { steps }, uid: newUid() });
     keepYours();
     lookShotsCache = null;
     HXA.Beam.holdLook(0);
@@ -914,27 +1095,41 @@ window.HXA = window.HXA || {};
     }
   }
 
+  // every look of yours its own mark, so the strip knows which one a look line holds even after renames and removals
+  const newUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // a saved effect filled in with today's defaults, so every option has a value
+  function cleanEffect(e) {
+    const d = HXA.FX.make(e.id);
+    return Object.assign(d, e, { v: Object.assign(d.v, e.v), trial: undefined });
+  }
+
+  // saved steps: only the kinds a recipe holds, adjust values filled in with today's defaults
+  function cleanSteps(list) {
+    return list
+      .filter(x => x && ((x.kind === 'adjust' && x.adj) || (x.kind === 'effect' && x.e && DB.effects[x.e.id])))
+      .map(x =>
+        x.kind === 'effect' ? { kind: 'effect', e: cleanEffect(x.e) } : { kind: 'adjust', adj: { ...P.freshAdjust(), ...x.adj } }
+      );
+  }
+
   function loadYours() {
     try {
       const v = JSON.parse(localStorage.getItem(YOURS) || '[]');
       if (!Array.isArray(v)) return;
       // a look saved by an older build is filled in with today's defaults, so every option has a value
       P.state.yours = v
-        .filter(y => y && y.name && y.recipe && y.recipe.adj && Array.isArray(y.recipe.effects))
+        .filter(y => y && y.name && y.recipe && ((y.recipe.adj && Array.isArray(y.recipe.effects)) || Array.isArray(y.recipe.steps)))
         .map(y => {
+          const uid = String(y.uid || newUid());
+          if (y.recipe.steps) return { name: String(y.name).slice(0, 12), recipe: { steps: cleanSteps(y.recipe.steps) }, uid };
           const adj = Object.assign(P.freshAdjust(), y.recipe.adj, { grade: P.freshAdjust().grade });
           AD.tones.forEach(t => {
             const g = y.recipe.adj.grade && y.recipe.adj.grade[t];
             if (g && isFinite(g.h) && isFinite(g.a)) adj.grade[t] = { h: g.h, a: g.a };
           });
-          const effects = y.recipe.effects
-            .filter(e => e && DB.effects[e.id])
-            .slice(0, DB.limits.effects)
-            .map(e => {
-              const d = HXA.FX.make(e.id);
-              return Object.assign(d, e, { v: Object.assign(d.v, e.v), trial: undefined });
-            });
-          return { name: String(y.name).slice(0, 12), recipe: { adj, effects } };
+          const effects = y.recipe.effects.filter(e => e && DB.effects[e.id]).map(cleanEffect);
+          return { name: String(y.name).slice(0, 12), recipe: { adj, effects }, uid };
         });
     } catch {
       P.state.yours = [];
@@ -956,11 +1151,9 @@ window.HXA = window.HXA || {};
     tryEffect,
     applyTrial,
     cancelTrial,
-    selectEffect,
     setEffectParam,
     setEffectValue,
     reroll,
-    effectAction,
     maskOwner,
     openMask,
     closeMask,
@@ -987,12 +1180,21 @@ window.HXA = window.HXA || {};
     clearStrokes,
     setFrameRatio,
     setStraighten,
+    setTip,
     turnFrame,
     flipFrame,
     resetFrame,
     lookList,
     lookShots,
     tryLook,
+    lookRecipe,
+    lookApplied,
+    atStrength,
+    applyAdjust,
+    groupWaiting,
+    answerSave,
+    pendingName,
+    undoRedo,
     setLookStrength,
     applyLook,
     cancelLook,

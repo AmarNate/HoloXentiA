@@ -211,17 +211,18 @@ void main() {
     return rgb.map(c => (c - l) * (a / 100) * 0.42);
   }
 
-  function toneIdle(a) {
+  // S: whose strokes count (a line's own, or the live ones while he paints)
+  function toneIdle(a, S) {
     return (
-      !painted &&
+      !(S ? S.painted : painted) &&
       ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'warmth', 'tint', 'saturation'].every(k => !a[k]) &&
       DB.adjust.tones.every(t => !a.grade[t].a)
     );
   }
   const detailIdle = a => !a.clarity && !a.texture && !a.dehaze && !a.noise;
 
-  function idle(a) {
-    return toneIdle(a) && detailIdle(a);
+  function idle(a, S) {
+    return toneIdle(a, S) && detailIdle(a);
   }
 
   function upload(ctx) {
@@ -269,16 +270,50 @@ void main() {
     smallB = b;
   }
 
+  // the dodge & burn as they are now, kept with a light line when it is applied (α0.5); null when none are painted
+  function snapshot() {
+    if (!painted || !ensureMasks()) return null;
+    const keep = n => {
+      const c = document.createElement('canvas');
+      c.width = masks[n].width;
+      c.height = masks[n].height;
+      c.getContext('2d').drawImage(masks[n], 0, 0);
+      return c;
+    };
+    return { painted: true, dodge: keep('dodge'), burn: keep('burn'), tex: null };
+  }
+
+  // a line's own strokes on the chip, made once and kept with the line
+  function lineTextures(ctx, S) {
+    if (!S.tex) {
+      S.tex = [HXA.GL.texture(ctx, S.dodge), HXA.GL.texture(ctx, S.burn)];
+      S.gl = ctx.gl;
+    }
+    return S.tex;
+  }
+
+  // a line leaving the history: its stroke pictures leave the chip
+  function forgetLine(S) {
+    if (S.tex && S.gl) S.tex.forEach(t => S.gl.deleteTexture(t));
+    S.tex = null;
+  }
+
   // the adjust values a from 'from'; returns [result, spare]; while he holds compare, nothing runs
-  // (a preview passes always, so the picks keep showing their look)
-  function run(ctx, a, from, to, always) {
-    if ((P.state.comparing && !always) || idle(a)) return [from, to];
+  // (a preview passes always, so the picks keep showing their look); S: a line's own strokes (α0.5), else the live
+  function run(ctx, a, from, to, always, S) {
+    if ((P.state.comparing && !always) || idle(a, S)) return [from, to];
     if (!progs) compile(ctx);
     const gl = ctx.gl,
       n = v => v / 100;
-    if (!toneIdle(a)) {
-      const strokes = painted && ensureMasks();
-      if (strokes) upload(ctx);
+    if (!toneIdle(a, S)) {
+      const strokes = S ? S.painted : painted && ensureMasks();
+      let tD = texD,
+        tB = texB;
+      if (S && strokes) [tD, tB] = lineTextures(ctx, S);
+      else if (strokes) {
+        upload(ctx);
+        [tD, tB] = [texD, texB];
+      }
       const u = begin(ctx, progs.tone, from, to);
       gl.uniform4f(u.u_l1, a.exposure, n(a.contrast), n(a.highlights), n(a.shadows));
       gl.uniform4f(u.u_l2, n(a.whites), n(a.blacks), n(a.warmth), n(a.tint));
@@ -288,10 +323,10 @@ void main() {
       gl.uniform3fv(u.u_g1, g[1]);
       gl.uniform3fv(u.u_g2, g[2]);
       gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, strokes ? texD : from.tex);
+      gl.bindTexture(gl.TEXTURE_2D, strokes ? tD : from.tex);
       gl.uniform1i(u.u_dodge, 1);
       gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, strokes ? texB : from.tex);
+      gl.bindTexture(gl.TEXTURE_2D, strokes ? tB : from.tex);
       gl.uniform1i(u.u_burn, 2);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.activeTexture(gl.TEXTURE0);
@@ -326,5 +361,5 @@ void main() {
     dirty = true;
   }
 
-  HXA.Adjust = { run, reset, idle, stroke, dab, clearStrokes, forgetStrokes, painted: () => painted };
+  HXA.Adjust = { run, reset, idle, stroke, dab, clearStrokes, forgetStrokes, snapshot, forgetLine, painted: () => painted };
 })();
