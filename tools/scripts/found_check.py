@@ -120,6 +120,10 @@ def sixth_layer(pw):
     r = a.js("(()=>{const w=document.querySelector('.deckRow .word.lit'),b=w.getBoundingClientRect(),d=w.parentElement.getBoundingClientRect();return [w.textContent,b.left>=d.left-1&&b.right<=d.right+1]})()"); ok('the sixth layer is chosen in view', r == ['layer 6', True], r); a.close()
 
 @t
+def fresh_files(pw):
+    a = App(pw); v = a.js("HXA.DB.version.slice(1)"); f = a.js("[...document.querySelectorAll('script[src],link[rel=stylesheet]')].map(e=>e.getAttribute('src')||e.getAttribute('href'))"); ok('every file is asked for by this version, so a phone never mixes two builds', all(x.endswith('?v=' + v) for x in f), [v, len(f)]); a.close()
+
+@t
 def guide(pw):
     a = App(pw); g = a.js("HXA.Guide.pages.map(p=>p.join(' '))"); w = ' '.join(g); a.p.click('#guideBtn'); a.w(); v = a.js("guide.innerText"); a.shot('guide_list'); a.p.locator('#guide button').filter(has_text='what changed').click(); a.w(); c = a.js("guide.innerText"); a.shot('guide_changes'); V = a.js("HXA.DB.version")
     ok('the guide fits the app: mask, zoom, perspective, where the photo is, the version and its patches', 'nothing to apply' not in w and '800 %' in w and 'vertical tips' in w and 'nowhere else' in w and V in v and c.count('HXA α') >= 5 and c.split('\n')[2 if not c.split('\n')[1] else 1].strip() == 'HXA ' + V, c[:120]); a.close()

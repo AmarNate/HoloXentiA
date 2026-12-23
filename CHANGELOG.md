@@ -18,6 +18,7 @@
 - **reset all** takes the painted light away too. Everything rubbed out counts as nothing waiting.
 - **A browser without WebGL2** says so (the message was cut off on a black screen, in a retired word). **A computer** is told to make the window tall and narrow.
 - **The first screen** says that photos never leave the device. **The guide:** new pages for zoom, where the photo is kept, and what changed; mask, frame, save and dodge & burn brought up to the app.
+- **Every file is asked for by its version**, so a phone never mixes parts of two builds after an update.
 - The sixth layer's word is brought into view when it is chosen.
 
 **Words changed in the app:** the guide pages named above; the notes page ("stays on this device until you copy it to Nate, who makes HXA"); save's hint on original ("the whole picture, as you framed it") and on a photo over the limit; "nothing to save yet"; "yours 1 · not kept, no room"; every loading and storage message; the two messages for a browser without WebGL2 and a wide window.
