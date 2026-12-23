@@ -5,10 +5,22 @@
 window.HXA = window.HXA || {};
 
 HXA.DB = {
-  version: 'α0.5.1',
-  tell: '', // where his testers' notes go: an email address; empty hides the send word
+  version: 'α0.6',
+  tell: 'innate.app.builds@gmail.com', // where notes go (his address for the apps); empty hides the send word
+  maker: 'InNate Corporus',
   // what each version brought, newest first (the guide's page "what changed"; the full record is CHANGELOG.md)
   patches: [
+    [
+      'α0.6',
+      '23 December 2026',
+      [
+        'retouch, the fifth group in adjust: stamp, blemish fix, smooth and reshape, worked with your finger on the photo.',
+        'While you retouch, undo and redo at the top go stroke by stroke. apply keeps the whole pass as one line.',
+        'Leave adjust without apply and your strokes are not gone: redo in retouch brings them back.',
+        'Your notes can be sent straight to InNate Corporus.',
+        'New pages here: retouch, and one for each of its tools.'
+      ]
+    ],
     [
       'α0.5.1',
       '23 December 2026',
@@ -250,7 +262,7 @@ HXA.DB = {
   // adjust (α0.3): live, no apply (his ruling, 5 Dec 2026: apply is for effects). p: [id, min, max, default, unit]
   // units: ev (stops) | x (a plain number, -100..100 unless said) | deg
   adjust: {
-    groups: ['light', 'colour', 'detail', 'frame'],
+    groups: ['light', 'colour', 'detail', 'frame', 'retouch'],
     light: [
       ['exposure', -3, 3, 0, 'ev'],
       ['contrast', -100, 100, 0, 'x'],
@@ -281,6 +293,13 @@ HXA.DB = {
       ['vertical', -100, 100, 0, 'x'],
       ['horizontal', -100, 100, 0, 'x']
     ],
+    // α0.6: painted by finger; each tool's own sizes and strengths are in 'retouch' below
+    retouch: [
+      ['stamp', 0, 0, 0, 'retouch'],
+      ['blemish', 0, 0, 0, 'retouch'],
+      ['smooth', 0, 0, 0, 'retouch'],
+      ['reshape', 0, 0, 0, 'retouch']
+    ],
     perspective: 0.7, // how far a slider at its end tips the plane (the far edge shrinks to about a third)
     zoom: { max: 8, steps: [1, 1.5, 2, 3, 4, 6, 8] }, // α0.5: the view's zoom, and the sizes the picture is worked out at
     tones: ['shadows', 'midtones', 'highlights'],
@@ -289,6 +308,23 @@ HXA.DB = {
   },
   // dodge & burn: a soft round brush on a mask that follows the photo; size in stage px on screen
   brush: { size: [8, 160, 64], strength: [5, 100, 30], stops: 1.5, maskLongEdge: 1024 },
+  // retouch (α0.6). size: [min, max, start] in stage px on screen, strength in %; hard: the share of the brush that is
+  // full before it fades to its edge
+  retouch: {
+    tools: {
+      stamp: { size: [8, 160, 44], strength: [5, 100, 100], hard: 0.5 },
+      blemish: { size: [8, 120, 28], strength: [5, 100, 100], hard: 0.72 },
+      smooth: { size: [12, 200, 84], strength: [5, 100, 40], hard: 0.2 },
+      reshape: { size: [24, 260, 140], strength: [5, 100, 50], hard: 0 }
+    },
+    modes: ['push', 'enlarge', 'reduce', 'restore'], // what reshape does under the finger
+    grid: 512, // reshape's grid: points along the photo's long side
+    growth: 0.05, // how much one touch enlarges or reduces at full strength (25 touches a second while held)
+    restore: 0.3, // how much of a bend one touch of restore takes back at full strength
+    soft: 720, // smooth's own copy of the picture: points along the short side
+    reach: 15, // how far smooth looks for skin like it, in those points
+    like: [0.11, 0.18] // how far apart in light, and in colour, two points may be and still be the same skin
+  },
 
   // looks (α0.3): whole recipes, light, colour and effects, tried first like an effect; strength scales the recipe
   // a: adjust values (anything left out stays at its default); g: grading [tone, hue, amount]; fx: [id, {options}]

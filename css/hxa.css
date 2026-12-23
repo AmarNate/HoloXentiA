@@ -400,8 +400,25 @@ button:disabled {
   overflow: visible;
 }
 
-.deckRow.actions .word {
+.deckRow.actions .word,
+.deckRow.tools .word {
   font-size: 11px;
+}
+
+/* reshape has five words where the deck is already narrowing */
+.deckRow.tools {
+  gap: 11px;
+}
+
+/* α0.6: a group with changes waiting: its dot stands in the gap after the word */
+.deckRow .word.waits {
+  position: relative;
+}
+
+.word.waits::after {
+  content: '•';
+  position: absolute;
+  left: calc(100% + 2px);
 }
 
 .word.top.dim,

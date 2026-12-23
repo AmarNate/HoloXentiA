@@ -1,5 +1,37 @@
 # HXA · changelog
 
+## α0.6 · 23 Dec 2026 · retouch
+
+**Asked:** retouch, the fifth group in adjust: stamp, blemish fix, smooth, reshape (enlarge, reduce, move), worked like dodge & burn. No skin tone tool, no red-eye remover. Midway: the address for reports (innate.app.builds@gmail.com) and the maker's name, InNate Corporus.
+
+**Before touching:** α0.5.1 untouched: 126 lines pass, 0 fail, 4 need his hands.
+
+**Done:**
+- **A stroke is numbers** (js/brush.js): its tool, its radius, its strength and the finger's path. It is worked out again at any size, so the save is the screen. A pass becomes one line, `{ kind: 'retouch', ops }`; forty of them keep about 20 kilobytes.
+- **Only its own box** (js/retouch.js): a stroke is drawn inside the box it can touch and copied back, so the rest of the photo is the same to the pixel.
+- **Stamp:** the first tap picks the source, a cross shows it and travels with the finger. Every stroke starts from the cross again.
+- **Blemish fix** lands when the finger lifts. 120 places round the spot are weighed (how calm, how near in colour, same surroundings, how far); the calmest gives the texture, and the light of the rim flows in from every side. A hair, a lip or the beard on the rim is held back.
+- **Smooth** evens a soft copy of the picture and gives back only the difference, so everything finer (pores, hairs, edges) never leaves the photo. Starts at 40 %.
+- **Reshape** (js/reshape.js): push, enlarge, reduce, restore. The whole pass bends one grid and the picture is read once, sharply. The photo's own edges stay put.
+- **undo and redo at the top** go stroke by stroke while retouch is open.
+- **A pass left without apply is set aside,** not lost: redo in retouch brings it back, and a message says so. It survives a reload.
+- **What was painted before a reshape moves with it** (effects, masks, painted light, also light still waiting).
+- **History rests at every eighth line,** the last two kept, so undo no longer starts from the first line: at 40 retouch steps 2.3 s before, 0.2 to 0.6 s now on the test machine.
+- **A waiting group's dot** stands in the gap after its word, so five groups and apply fit the deck.
+- **The notes page sends** to InNate Corporus.
+
+**Words changed in the app:** the pages adjust and history (retouch named), new pages retouch, stamp, blemish fix, smooth, reshape; the notes page ("send it to InNate Corporus, who makes HXA", "send notes"); the guide's last line names the maker.
+
+**Checked:** see tools/functions.md. The 98 pictures of the same steps on α0.5.1 and here are the same, pixel for pixel. Retouch was read by eye at full size on his two selfies before any number. A cold reviewer read every changed line: 10 bugs and 8 risks. Fixed before the ship, each bug with its own line (`retouch_check.py nothing_is_lost, light_over_a_bend, damaged_pass`). The worst three lost strokes: a pinch emptied what waited for redo; Escape while aiming threw the pass away; an undo in the history dropped a pass set aside. It also proved two of the checks too loose; both are rewritten.
+
+**Known, and left:** applying detail or light while a retouch pass still waits under it can shift the retouched spots by a shade (at most 21 of 255 in the reviewer's worst case), because their order changes. Undo inside a pass works its strokes out again. A light slider moved under a waiting pass does too.
+
+**Web guides checked:** toolbar (what is on or off is said to a screen reader). None found for painting with a finger on a WebGL canvas.
+
+**Not touched:** every effect, blend, look and adjust number.
+
+**Needs his hands:** the speed of the brush on the iPhone; whether far pushes stay smooth there; how it feels.
+
 ## α0.5.1 · 23 Dec 2026 · your work stays
 
 **Asked:** the 20 findings of the health check of 22 December, before retouch (α0.6) starts. Rulings: reports go to a new email just for the apps (the button is ready, `tell` in js/db.js; it shows once the address is in); the diagonal split compare is retired, hold to compare stays; the licence is all rights reserved; chat lines leave the public repo.

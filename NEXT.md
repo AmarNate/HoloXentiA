@@ -1,12 +1,11 @@
 # HXA · next
 
-- **α0.6, retouch:** reshape, smooth, blemish fix, stamp. Its own handoff exists. A painted step is a path now, so many of them cost nothing to keep.
 - **α0.7:** effect groups, looks, then REAL LUX (written out below). **α0.8:** video.
-- **The address for reports:** put it in `tell` in js/db.js; send to Nate appears by itself on the notes page.
 - **Opening with no network:** a small helper file (a service worker) would keep HXA itself on the phone. Its own pass: it changes how a new version reaches the phone.
 - **Undo does not cover layers** (adding, moving, blending, removing). The guide says so.
 - **Centres and ovals by keyboard:** they move by finger or mouse only.
-- **Undo works the list out again:** 0.6 to 0.8 s at 40 steps on the test machine. An apply no longer does.
+- **Undo starts from a picture kept every eighth line** (α0.6), so only one step in about sixteen works out a long part of the list.
+- **A mask's oval after a reshape:** a layer's mask moves with the picture, its dashed oval is drawn where it was. The guide says so.
 - **Finer numbers through the chain:** 256 levels a colour are enough so far (within 1 of 255 after two stops down and up). Look again if a sky shows bands.
 
 ## REAL LUX: the bench's own finish (α0.7, last in that version)

@@ -237,8 +237,8 @@ window.HXA = window.HXA || {};
     $('back').hidden = $('save').hidden = !has;
     // undo · redo either side of guide, each with how many lines it can walk (α0.5); back's 'start over?' takes the room
     [
-      ['undo', HXA.History.canUndo(), 'right', 402 - 152],
-      ['redo', HXA.History.canRedo(), 'left', 250]
+      ['undo', HXA.History.canUndo() + (HXA.Brush.open() ? st.retouch.ops.length : 0), 'right', 402 - 152],
+      ['redo', HXA.History.canRedo() + (HXA.Brush.open() ? st.retouch.gone.length : 0), 'left', 250]
     ].forEach(([id, n, side, at]) => {
       const b = $(id);
       b.hidden = !has || (id === 'undo' && !!backArmed);
@@ -247,7 +247,7 @@ window.HXA = window.HXA || {};
       b.textContent = id + ' ' + n;
       b.disabled = !n;
       b.className = 'word top off' + (n ? '' : ' dim');
-      b.setAttribute('aria-label', (id === 'undo' ? 'Undo: take back the last line, ' : 'Redo: bring back a line, ') + n + ' to go');
+      b.setAttribute('aria-label', (id === 'undo' ? 'Undo: take back the last step, ' : 'Redo: bring back a step, ') + n + ' to go');
     });
     $('back').className = 'word top ' + (backArmed ? 'lit' : 'off');
     $('back').textContent = backArmed ? 'start over?' : 'back';
@@ -408,7 +408,8 @@ window.HXA = window.HXA || {};
     if (P.state.plates.length && P.state.plates[0] !== base) {
       P.state.frame = P.freshFrame();
       HXA.Adjust.forgetStrokes();
-      HXA.History.forgetPhoto(); // the frame lines and light's strokes were made on the old photo; the rest stays
+      HXA.Brush.forget();
+      HXA.History.forgetPhoto(); // the frame, retouch and light's strokes were made on the old photo; the rest stays
       lookShotsCache = null;
     }
     HXA.Beam.clearActions();
@@ -755,6 +756,7 @@ window.HXA = window.HXA || {};
     st.comparing = false;
     st.view = { z: 1, cx: 0.5, cy: 0.5 };
     HXA.Adjust.forgetStrokes();
+    HXA.Brush.forget();
     HXA.History.clear();
     lookShotsCache = null;
   }
@@ -786,6 +788,7 @@ window.HXA = window.HXA || {};
   function adjChanged(id) {
     const st = P.state,
       f = st.frame;
+    if (DB.retouch.tools[id]) return st.retouch.ops.some(o => o.t === id);
     const a = HXA.History.frame(); // α0.5: the frame's dot means away from the frame applied last
     if (id === 'dodge') return HXA.Adjust.painted();
     if (id === 'grading') return AD.tones.some(t => st.adj.grade[t].a > 0);
@@ -830,6 +833,8 @@ window.HXA = window.HXA || {};
     return AD[g].some(([id]) => adjChanged(id));
   }
   const adjustWaiting = () => AD.groups.some(groupWaiting);
+  // whether light, colour or detail had something waiting when a retouch began: then it lies under the retouch (α0.6)
+  const adjustUnder = () => ['light', 'colour', 'detail'].some(groupWaiting);
 
   // apply a group: its changes become one line in the history and its sliders rest at their start for the next round
   // (his ruling, 18 Dec 2026, replacing adjust-is-live); light keeps the dodge & burn painted with it
@@ -837,6 +842,7 @@ window.HXA = window.HXA || {};
     const st = P.state;
     if (!groupWaiting(g)) return;
     if (g === 'frame') HXA.History.add({ kind: 'frame', frame: HXA.History.copy(st.frame) });
+    else if (g === 'retouch') applyRetouch();
     else {
       const adj = P.freshAdjust(),
         rest = P.freshAdjust();
@@ -844,6 +850,8 @@ window.HXA = window.HXA || {};
         if (unit === 'grade') AD.tones.forEach(t => (adj.grade[t] = { ...st.adj.grade[t] }));
         else if (unit !== 'brush') adj[id] = st.adj[id];
       });
+      // light goes under a reshape that still waits: what he painted on top of it stays on the same spot (α0.6)
+      if (g === 'light' && !st.retouch.over) carryLight(HXA.Reshape.under);
       const strokes = g === 'light' ? HXA.Adjust.snapshot() : null;
       HXA.History.add({ kind: 'adjust', section: g, adj, strokes });
       AD[g].forEach(([id, , , , unit]) => {
@@ -856,10 +864,24 @@ window.HXA = window.HXA || {};
     changed('picture');
   }
 
-  // adjust's waiting changes thrown away: the sliders, the strokes and the frame back to what is applied
+  // a pass of retouch becomes one line; light still waiting under it now lies on top, so its strokes move with the bend
+  function applyRetouch() {
+    if (P.state.retouch.over) carryLight(HXA.Reshape.seen);
+    HXA.History.add({ kind: 'retouch', ops: HXA.Brush.applied() });
+  }
+
+  // the painted light still waiting, carried to the other side of the reshape still waiting
+  function carryLight(way) {
+    const F = HXA.Adjust.painted() && HXA.Brush.bendsNow();
+    if (F) HXA.Adjust.takeStrokes(HXA.Reshape.carry(F, HXA.Adjust.strokesNow(), way));
+  }
+
+  // adjust's waiting changes thrown away: the sliders, the strokes and the frame back to what is applied. Retouch is
+  // hand work, so its pass is set aside instead: redo in retouch brings it back, and he is told (α0.6)
   function dropAdjust() {
     const st = P.state;
     if (!adjustWaiting()) return;
+    if (HXA.Brush.setAside()) note('retouch was not applied. redo in retouch brings it back', 6000);
     st.adj = P.freshAdjust();
     HXA.Adjust.clearStrokes();
     st.frame = HXA.History.frame();
@@ -896,7 +918,9 @@ window.HXA = window.HXA || {};
       if (st.trial) applyTrial();
       if (st.trial) applyTrial(); // a mask over an effect: the mask, then the effect
       if (st.look) applyLook();
-      AD.groups.forEach(g => groupWaiting(g) && applyAdjust(g));
+      // in the order they lie on the picture, so the save is what he saw (α0.6)
+      const order = st.retouch.over ? AD.groups : ['retouch'].concat(AD.groups);
+      order.forEach(g => groupWaiting(g) && applyAdjust(g));
     }
     setMode('save'); // leaving drops whatever was not applied
   }
@@ -907,6 +931,8 @@ window.HXA = window.HXA || {};
   function undoRedo(way) {
     const H = HXA.History;
     if (busy) return; // a file being made reads the list as it was asked for (review, α0.5)
+    // while he retouches, undo and redo take his strokes back and forth first (α0.6)
+    if (HXA.Brush.open() && HXA.Brush.step(way)) return changed('picture');
     const keepFrame = groupWaiting('frame'); // a frame change waiting in adjust stays on top, like any trial
     if (!(way === 'undo' ? H.undo() : H.redo())) return;
     const st = P.state;
@@ -958,6 +984,35 @@ window.HXA = window.HXA || {};
 
   function clearStrokes() {
     HXA.Adjust.clearStrokes();
+    changed('picture');
+  }
+
+  // retouch (α0.6): the brush of the tool in use, what reshape does, where stamp copies from, and the pass cleared
+  function setRetouchParam(k) {
+    P.state.retouch.param = k;
+    changed('rows');
+  }
+
+  function setRetouchValue(v) {
+    const s = P.state.retouch,
+      b = s.set[P.state.adjParam.retouch],
+      line = $('valueLine');
+    b[s.param] = Math.round(v);
+    if (line) line.textContent = HXA.Beam.brushShown(s.param, b);
+  }
+
+  function setReshape(how) {
+    P.state.retouch.how = how;
+    changed('rows');
+  }
+
+  function pickSource() {
+    P.state.retouch.picking = !P.state.retouch.picking;
+    changed('rows');
+  }
+
+  function clearRetouch() {
+    HXA.Brush.setAside();
     changed('picture');
   }
 
@@ -1287,7 +1342,8 @@ window.HXA = window.HXA || {};
     const st = P.state,
       H = HXA.History,
       lines = rec.lines.map(cleanLine), // before anything lands: a line that cannot be read stops it all here
-      adj = cleanAdj(rec.adj);
+      adj = cleanAdj(rec.adj),
+      retouch = cleanRetouch(rec.retouch);
     freshPicture();
     plates.forEach(p => {
       const k = p.kept;
@@ -1310,15 +1366,45 @@ window.HXA = window.HXA || {};
       tone: rec.tone || st.tone
     });
     HXA.Adjust.takeStrokes(rec.strokes);
+    Object.assign(st.retouch, retouch);
+    HXA.Brush.touched();
     st.mode = modeBack(rec);
     if (SECTION[st.mode]) lastSection = SECTION[st.mode];
     changed('layout');
+  }
+
+  // the strokes of a kept pass that this build can work out; anything damaged, or from a newer one, is left out
+  function cleanStrokes(list) {
+    const number = Number.isFinite,
+      spot = p => Array.isArray(p) && p.length > 1 && p.length % 2 === 0 && p.every(number);
+    return (Array.isArray(list) ? list : []).filter(o => {
+      if (!o || !DB.retouch.tools[o.t] || !number(o.r) || o.r <= 0 || !number(o.a) || !spot(o.p)) return false;
+      return o.t === 'smooth' || (o.t === 'reshape' ? DB.retouch.modes.includes(o.m) : number(o.dx) && number(o.dy));
+    });
+  }
+
+  // the pass of retouch that was waiting, its brushes and stamp's source; a bench from before α0.6 has none
+  function cleanRetouch(r) {
+    const s = P.freshRetouch();
+    if (!r) return s;
+    for (const k in s.set)
+      ['size', 'strength'].forEach(q => {
+        const [min, max] = DB.retouch.tools[k][q],
+          v = r.set && r.set[k] && r.set[k][q];
+        if (Number.isFinite(v)) s.set[k][q] = Math.max(min, Math.min(max, v));
+      });
+    if (r.src && Number.isFinite(r.src.x) && Number.isFinite(r.src.y)) s.src = { x: r.src.x, y: r.src.y };
+    if (DB.retouch.modes.includes(r.how)) s.how = r.how;
+    if (r.param === 'strength') s.param = 'strength';
+    const gone = (Array.isArray(r.gone) ? r.gone : []).map(cleanStrokes).filter(l => l.length);
+    return Object.assign(s, { ops: cleanStrokes(r.ops), gone, over: !!r.over });
   }
 
   // a line written down by an older build gets today's defaults for what it did not know
   function cleanLine(l) {
     if (l.kind === 'effect') return { ...l, e: cleanEffect(l.e) };
     if (l.kind === 'adjust') return { ...l, adj: cleanAdj(l.adj) };
+    if (l.kind === 'retouch') return { ...l, ops: cleanStrokes(l.ops) };
     if (l.kind === 'look' && l.recipe) return { ...l, recipe: cleanLook({ name: l.name, recipe: l.recipe }).recipe };
     return l;
   }
@@ -1399,6 +1485,12 @@ window.HXA = window.HXA || {};
     lookApplied,
     atStrength,
     applyAdjust,
+    adjustUnder,
+    setRetouchParam,
+    setRetouchValue,
+    setReshape,
+    pickSource,
+    clearRetouch,
     groupWaiting,
     answerSave,
     pendingName,

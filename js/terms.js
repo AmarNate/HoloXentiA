@@ -105,6 +105,17 @@ window.HXA = window.HXA || {};
     rotate: ['rotate', 'a quarter turn at a time'],
     flip: ['flip', 'mirror it left to right'],
     free: ['free', 'any shape you drag'],
+    // retouch (α0.6)
+    retouch: ['retouch', 'stamp, blemish fix, smooth, reshape'],
+    stamp: ['stamp', 'paint: it copies from the cross'],
+    'stamp.pick': ['source', 'tap the spot to copy from'],
+    blemish: ['blemish fix', 'tap a spot: the skin round it fills it in'],
+    smooth: ['smooth', 'paint over skin: pores and edges stay'],
+    reshape: ['reshape', 'push, enlarge or reduce what is under the finger'],
+    'reshape.push': ['push', 'drag a part over; lines near it bend too'],
+    'reshape.enlarge': ['enlarge', 'bigger while you hold; lines bend too'],
+    'reshape.reduce': ['reduce', 'smaller while you hold; lines bend too'],
+    'reshape.restore': ['restore', 'paint a part back to how it was'],
     // looks
     'look.none': ['none', 'no look on top: your picture as you made it'],
     'look.neon': ['neon', 'cold shadows, magenta light, a glow'],

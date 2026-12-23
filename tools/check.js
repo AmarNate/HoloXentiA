@@ -1091,8 +1091,15 @@ async function slide(p, i, frac) {
 // the words cut, and the hint past the beam, in the deck as it is now
 async function cutNow(p) {
   return p.evaluate(() => {
+    // a waiting group's dot stands in the gap after its word (α0.6): there the word itself is measured, without the dot
+    const inkOf = w => {
+      if (!w.classList.contains('waits')) return w.scrollWidth;
+      const r = document.createRange();
+      r.selectNodeContents(w);
+      return r.getBoundingClientRect().width / HXA.Light.L.s;
+    };
     const cut = [...document.querySelectorAll('#beam .word')].filter(
-      w => !w.closest('.dial') && w.offsetParent && w.scrollWidth > w.clientWidth + 1
+      w => !w.closest('.dial') && w.offsetParent && inkOf(w) > w.clientWidth + 1
     );
     document.querySelectorAll('#beam .deckRow').forEach(r => {
       if (r.scrollWidth > r.clientWidth + 1) cut.push({ textContent: '[row ' + r.textContent + ']' });
@@ -1163,9 +1170,9 @@ async function adjust(p, shot) {
     litG = await p.locator('#beam .deckRow.groups .word.lit').allTextContents();
   log(
     'adjust',
-    'opens on a row of light · colour · detail · frame, light lit, its dial under it',
+    'opens on a row of light · colour · detail · frame · retouch, light lit, its dial under it',
     `${groups.join(' · ')} (lit ${litG.join()})`,
-    groups.join() === 'light,colour,detail,frame,apply' && litG.join() === 'light' ? 'PASS' : 'FAIL'
+    groups.join() === 'light,colour,detail,frame,retouch,apply' && litG.join() === 'light' ? 'PASS' : 'FAIL'
   );
   await shot('20_adjust_light');
   const bh = await p.evaluate(() => [HXA.Terms.hint('colour'), HXA.Terms.hint('saturation'), HXA.Terms.adjHint('saturation')]);

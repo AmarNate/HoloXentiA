@@ -123,9 +123,10 @@ void main() {
     return s;
   }
 
-  function program(gl, fs) {
+  // vs: its own corners, for what is not drawn over the whole picture (a brush stroke, α0.6)
+  function program(gl, fs, vs) {
     const p = gl.createProgram();
-    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, VS));
+    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs || VS));
     gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
     gl.bindAttribLocation(p, 0, 'a_pos');
     gl.linkProgram(p);
@@ -179,12 +180,15 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
-  // an empty picture the stack is drawn into
-  function target(ctx, w, h) {
+  // an empty picture the stack is drawn into; kind (α0.6): 'mask' keeps one number a point (a brush stroke), 'fine' has
+  // 1024 levels a colour instead of 256 (a small difference that is added back)
+  function target(ctx, w, h, kind) {
     const gl = ctx.gl;
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (kind === 'mask') gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    else if (kind === 'fine') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, w, h, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     setFilter(gl);
     const fb = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);

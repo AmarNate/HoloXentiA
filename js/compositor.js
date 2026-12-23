@@ -346,6 +346,12 @@ void main() {
     return c;
   }
 
+  // α0.6: the picture round a point, small, for the blemish fix; what is on its way to the screen is drawn first
+  function around(x, y, r) {
+    if (queued) draw();
+    return HXA.Retouch.around(ctx, x, y, r);
+  }
+
   // the framed picture at fw x fh: the stack drawn at the scale that gives the frame those pixels, each plate's
   // original loaded, used and freed in turn; on any failure every buffer it made is freed, so a retry starts clean
   async function stackFull(fw, fh) {
@@ -388,6 +394,8 @@ void main() {
       HXA.GL.free(ctx, from);
       HXA.GL.free(ctx, to);
       throw e;
+    } finally {
+      HXA.Retouch.lighten(ctx);
     }
     if (ident) {
       HXA.GL.free(ctx, spare);
@@ -435,6 +443,7 @@ void main() {
     ctx = HXA.GL.create(canvas);
     HXA.FX.reset();
     HXA.Adjust.reset();
+    HXA.Retouch.reset();
     HXA.History.reset();
     frameProg = null;
     P.state.plates.forEach(p => (p.tex = null));
@@ -467,6 +476,7 @@ void main() {
     previews,
     lookPreviews,
     copyInto,
+    around,
     placeOf: i => (i === 0 ? [1, 1, 0, 0] : place(P.state.plates[i], P.state.plates[0])),
     free: t => HXA.GL.free(ctx, t),
     maxSize: () => ctx.maxSize,

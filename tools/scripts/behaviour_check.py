@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     a.sec('adjust'); a.dial('exposure'); a.slide(.7); e0=S("HXA.Plates.state.adj.exposure"); a.snap('exp')
     a.tap('colour'); a.dial('warmth'); a.slide(.8); a.tap('detail'); a.dial('clarity'); a.slide(.8); a.tap('frame'); a.tap('light')
     ok('groups keep waiting changes',S("HXA.Plates.state.adj.exposure")==e0 and S("HXA.Plates.state.adj.warmth")>0 and S("HXA.Plates.state.adj.clarity")>0,S("JSON.stringify([HXA.Plates.state.adj.exposure,HXA.Plates.state.adj.warmth,HXA.Plates.state.adj.clarity])"))
-    ok('dots on the groups that wait',S("[...document.querySelectorAll('.groups .word')].map(w=>w.textContent).join('|')")=='light|colour •|detail •|frame|apply',S("[...document.querySelectorAll('.groups .word')].map(w=>w.textContent).join('|')"))
+    ok('dots on the groups that wait',S("[...document.querySelectorAll('.groups .word')].map(w=>w.textContent+(w.classList.contains('waits')?' •':'')).join('|')")=='light|colour •|detail •|frame|retouch|apply',S("[...document.querySelectorAll('.groups .word')].map(w=>w.textContent+(w.classList.contains('waits')?' •':'')).join('|')"))
     a.sec('layers'); a.snap('left'); ok('leaving adjust drops them',a.diff('orig','left')['max']==0 and st()['adj']==0,a.diff('orig','left'))
     # apply per group is one line; undo and redo give the exact pictures
     a.sec('adjust'); a.dial('exposure'); a.slide(.7); a.snap('b4'); a.tap('apply',True); a.snap('af'); ok('adjust apply: same picture, one line, slider back at rest',a.diff('b4','af')['max']<=1 and st()['l']==1 and st()['adj']==0,[a.diff('b4','af'),st()['l']])

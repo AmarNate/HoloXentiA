@@ -343,8 +343,12 @@ window.HXA = window.HXA || {};
 
   // framing: the frame group is open, so the whole view shows with the crop drawn on it
   const framing = () => P.state.mode === 'adjust' && P.state.adjGroup === 'frame';
-  // the tools that touch the photo show it whole above the deck: the crop, and dodge & burn
-  const above = () => framing() || (P.state.mode === 'adjust' && P.state.adjGroup === 'light' && P.state.adjParam.light === 'dodge');
+  // the tools that touch the photo show it whole above the deck: the crop, dodge & burn, and retouch (α0.6)
+  const above = () => {
+    const st = P.state;
+    if (st.mode !== 'adjust') return false;
+    return st.adjGroup === 'frame' || st.adjGroup === 'retouch' || (st.adjGroup === 'light' && st.adjParam.light === 'dodge');
+  };
 
   HXA.Frame = {
     framing,

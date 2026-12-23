@@ -67,8 +67,8 @@ window.HXA = window.HXA || {};
     ],
     [
       'history',
-      'Everything you apply is a line in your history, in the order you did it: an effect with its settings and mask, a group of adjust, a look, the frame.',
-      'undo (top, left of guide) takes back the last line; redo (right of guide) brings it back. Each says how many it can go. Apply something new after an undo and the lines waiting for redo are gone. What you are trying stays on top while you undo.',
+      'Everything you apply is a line in your history, in the order you did it: an effect with its settings and mask, a group of adjust, a pass of retouch, a look, the frame.',
+      'undo (top, left of guide) takes back the last line; redo (right of guide) brings it back. While retouch is open they take your strokes back and forth first, one at a time. Each says how many it can go. Apply something new after an undo and the lines waiting for redo are gone. What you are trying stays on top while you undo.',
       'Your order is the order: what you did later happens later. The lines you applied are worked out once and kept, so the tenth effect costs what the first did.'
     ],
     [
@@ -169,8 +169,8 @@ window.HXA = window.HXA || {};
     ],
     [
       'adjust',
-      'The general settings, under one umbrella: light, colour, detail and frame. They change the whole picture (every layer).',
-      'Tap adjust, then pick a group on the top row of the deck. The dial under it is that group\u2019s options; the slider moves the one in use, live. An option you have changed wears a dot on the dial, and a group with changes waiting wears one on its word. apply, at the end of the groups row, sets the group in use down as one line in your history, and its sliders rest at their start for the next round. Changes wait while you move between groups; leaving adjust throws away what you did not apply. reset puts the option in use back; hold to compare shows the picture without the waiting changes while you hold it; reset all puts light, colour and detail back (it asks once more).',
+      'The general settings, under one umbrella: light, colour, detail, frame and retouch. They work on the finished picture (every layer).',
+      'Tap adjust, then pick a group on the top row of the deck. The dial under it is that group\u2019s options; the slider moves the one in use, live. An option you have changed wears a dot on the dial, and a group with changes waiting wears one on its word. apply, at the end of the groups row, sets the group in use down as one line in your history, and its sliders rest at their start for the next round. Changes wait while you move between groups; leaving adjust throws away what you did not apply (a pass of retouch is set aside, not thrown away). reset puts the option in use back; hold to compare shows the picture without the waiting changes while you hold it; reset all puts light, colour and detail back (it asks once more).',
       'The sliders move as you move, so you see it while you look; apply makes it a step you can undo, like everything else.'
     ],
     [
@@ -204,6 +204,36 @@ window.HXA = window.HXA || {};
       'Layers, masks and strokes all stay where you put them on the photo; only the finished picture is framed.'
     ],
     [
+      'retouch',
+      'Work on a small part of the photo with your finger: stamp, blemish fix, smooth and reshape.',
+      'Tap adjust, then retouch. The photo stands whole above the deck and the dial picks the tool. Work on the photo; the dashed ring is the brush, size and strength switch what the slider moves, and every tool keeps its own. Zoom in with two fingers for a small spot: the brush gets finer with it, and a pinch leaves no mark. undo at the top takes back one stroke, redo brings it back, clear takes all of them (one redo brings them back too). apply keeps the pass as one line in your history. Leave adjust without apply and the pass is set aside: open retouch again and tap redo.',
+      'Only what is under the brush changes; the rest of the photo is the same to the pixel. The save works every stroke out again at full size, so the file is what you see. What you did before a pass (effects, masks, painted light) moves with a reshape; masks and rings you place after it sit where you put them. The oval of a layer\u2019s mask is drawn where it was, also over a part you pushed.'
+    ],
+    [
+      'stamp',
+      'Copies one small area onto another.',
+      'Tap the spot to copy from: a cross marks it. Then paint where you want it. While you paint, the cross travels with your finger, so you see what is being copied. Every stroke starts from the cross again. Tap source to pick another spot. A lower strength lets what was there show through.',
+      'For what blemish fix cannot guess: a stray hair, a thing in the background, a patch you want exactly.'
+    ],
+    [
+      'blemish fix',
+      'Fills a spot in from the skin round it.',
+      'Make the ring a little bigger than the spot, put it on the spot and lift your finger: that is when it lands, so you can aim first. It looks for the calmest skin nearby, takes its texture, and lets the light and colour of the edge flow in. Beside an eyebrow, a lip or the beard, keep the ring small.',
+      'Skin breaks out. The photo does not have to remember it.'
+    ],
+    [
+      'smooth',
+      'Evens skin out: redness, bumps, uneven light.',
+      'Paint over the skin. It starts at 40 %; paint again for more. Pores, hairs and edges stay as sharp as they are, because only what is under them is evened.',
+      'Skin should still look like skin.'
+    ],
+    [
+      'reshape',
+      'Moves the picture itself under your finger, like something soft.',
+      'push drags a part where you want it. enlarge and reduce make what is under the ring bigger or smaller: hold, or paint. restore paints a part back to how it was. The whole pass is one bend, so it stays sharp however many strokes you make. The edges of the photo stay where they are.',
+      'Everything under the brush bends, the background too: next to a door, a window or a horizon use a smaller ring and look at the line.'
+    ],
+    [
       'looks',
       'What the whole picture is like, laid on top of everything you did. neon, film, silver, dusk, mono, THEE, and the ones you save. none, first on the strip, takes the look off.',
       'Tap looks; every look is a picture of your photo, as you made it, with that look on top. Tap one to try it: the strength slider turns it down, apply keeps it as a line in your history, cancel or another section throws it away. One look at a time: a new one takes the old one\u2019s place, and nothing you did under it changes. + save yours turns what you have now into a look of your own; hold one of yours to rename or remove it. Yours stay on this phone.',
@@ -226,7 +256,7 @@ window.HXA = window.HXA || {};
       `<nav>${PAGES.map((p, i) => `<button class="word page off" data-i="${i}">${p[0]}</button>`).join('')}` +
       `<button class="word page off" data-i="changes">what changed</button>` +
       `<button class="word page off" data-i="notes">your notes</button></nav>` +
-      `<p class="off small">HXA ${HXA.DB.version} · designed and directed by Nate, built by Claude` +
+      `<p class="off small">HXA ${HXA.DB.version} by ${HXA.DB.maker} · designed and directed by Nate, built by Claude` +
       (ms ? ` · one draw ${ms.toFixed(1)} ms` : '') +
       `</p><div class="row"><button class="word lit" data-act="close">close</button></div>`
     );
@@ -264,10 +294,10 @@ window.HXA = window.HXA || {};
     const to = HXA.DB.tell;
     return (
       `<h1 class="lit">your notes</h1>` +
-      `<p>Anything that feels off, or anything you want. It stays on this device until you ${to ? 'send it' : 'copy it'} to Nate, who makes HXA.</p>` +
+      `<p>Anything that feels off, or anything you want. It stays on this device until you ${to ? 'send it' : 'copy it'} to ${HXA.DB.maker}, who makes HXA.</p>` +
       `<textarea id="notes" aria-label="Your notes"></textarea>` +
       `<div class="row"><button class="word off" data-act="list">‹ pages</button>` +
-      (to ? `<button class="word lit" id="sendNotes">send to Nate</button>` : '') +
+      (to ? `<button class="word lit" id="sendNotes">send notes</button>` : '') +
       `<button class="word ${to ? 'off' : 'lit'}" id="copyNotes">copy notes</button></div>`
     );
   }

@@ -5,7 +5,7 @@
  *   3. effects: the picks (every effect as a preview of your picture with it); its options; mask, hide, remove
  *   5. the mask: size and feather on the dial; back, invert and remove under it
  *   6. save: original / 4:5 post / 9:16 story; camera roll and instagram
- *   7. adjust: light · colour · detail · frame on a row of its own, live sliders (no apply), dodge & burn, grading,
+ *   7. adjust: light · colour · detail · frame · retouch on a row of its own, live sliders (no apply), dodge & burn, grading,
  *      the frame's ratios and turns
  *   8. looks: picks of whole recipes, tried first like an effect; + save yours; hold one of yours to rename or remove
  * Everything lives inside the deck, the hologram cast up from the X, measured down from its top edge.
@@ -100,7 +100,8 @@ window.HXA = window.HXA || {};
   }
 
   // a row of words inside the deck, centred, held inside its edges; it scrolls sideways if it ever runs long
-  // items: { text, lit, dim, tap, hold, label }
+  // items: { text, lit, dim, waits, pressed, tap, hold, label }; waits: a dot after the word that takes no room (α0.6: with five
+  // groups the dots pushed the row past the deck)
   function row(rowY, items, cls) {
     const y = Li.L.rowsTop + rowY,
       x0 = Li.edgeX(-1, y + 10) + 10,
@@ -113,6 +114,8 @@ window.HXA = window.HXA || {};
     items.forEach(it => {
       const b = word(it.text, it.lit, null, it.tap, it.hold, it.label);
       if (it.dim) b.classList.add('dim');
+      if (it.waits) b.classList.add('waits');
+      if (it.pressed) b.setAttribute('aria-pressed', !!it.lit); // one of a set, or on and off: a screen reader hears which
       box.appendChild(b);
     });
     root.appendChild(box);
@@ -656,10 +659,11 @@ window.HXA = window.HXA || {};
         -26,
         A.groups
           .map(id => ({
-            text: T.adjName(id) + (id !== g && HXA.App.groupWaiting(id) ? ' •' : ''),
+            text: T.adjName(id),
+            waits: id !== g && HXA.App.groupWaiting(id),
             lit: id === g,
             tap: () => HXA.App.setAdjGroup(id),
-            label: T.adjName(id) + ': ' + T.adjHint(id)
+            label: T.adjName(id) + (HXA.App.groupWaiting(id) ? ', not applied yet' : '') + ': ' + T.adjHint(id)
           }))
           .concat([
             { text: 'apply', lit: waits, tap: () => HXA.App.applyAdjust(g), label: 'Apply ' + T.adjName(g) + ': a line in your history' }
@@ -678,6 +682,7 @@ window.HXA = window.HXA || {};
       T.adjName
     );
     if (g === 'frame') return frameRows(prm);
+    if (g === 'retouch') return retouchRows(prm);
     if (prm === 'dodge') return dodgeRows();
     if (prm === 'grading') return gradingRows();
     const [k, min, max, , unit] = A[g].find(q => q[0] === prm),
@@ -707,7 +712,7 @@ window.HXA = window.HXA || {};
     const b = P.state.brush,
       [min, max] = DB.brush[b.param];
     slider((b[b.param] - min) / (max - min), x => HXA.App.setBrushValue(min + x * (max - min)), 'brush ' + b.param);
-    value(b.param === 'size' ? 'size ' + Math.round(b.size) + ' px' : 'strength ' + Math.round(b.strength) + ' %', true);
+    value(brushShown(b.param, b), true);
     hint(T.hint('dodge.' + b.mode));
     row(DB.rows.list, [
       { text: 'dodge', lit: b.mode === 'dodge', tap: () => HXA.App.setBrushMode('dodge'), label: 'Paint light on' },
@@ -715,17 +720,53 @@ window.HXA = window.HXA || {};
       { text: 'erase', lit: b.mode === 'erase', tap: () => HXA.App.setBrushMode('erase'), label: 'Rub out what you painted' },
       sure('clear', 'strokes', () => HXA.App.clearStrokes(), 'Take every stroke away')
     ]);
+    brushRow(b.param, HXA.App.setBrushParam, 'Hold to see the picture without adjust');
+  }
+
+  // what the slider moves on a brush, as he reads it
+  const brushShown = (k, b) => (k === 'size' ? 'size ' + Math.round(b.size) + ' px' : 'strength ' + Math.round(b.strength) + ' %');
+
+  // retouch (α0.6), like dodge & burn: the slider is the brush's size or strength, and he works on the photo. Stamp has
+  // the word that picks its source, reshape the four things it does
+  function retouchRows(t) {
+    const r = P.state.retouch,
+      b = r.set[t],
+      [min, max] = DB.retouch.tools[t][r.param],
+      pick = t === 'stamp' && (r.picking || !r.src);
+    slider((b[r.param] - min) / (max - min), x => HXA.App.setRetouchValue(min + x * (max - min)), 'brush ' + r.param);
+    value(brushShown(r.param, b), true);
+    hint(T.hint(pick ? 'stamp.pick' : t === 'reshape' ? 'reshape.' + r.how : t));
+    const does = DB.retouch.modes.map(m => {
+      const id = 'reshape.' + m;
+      return { text: m, pressed: true, lit: r.how === m, tap: () => HXA.App.setReshape(m), label: T.name(id) + ': ' + T.hint(id) };
+    });
+    const source = [
+      { text: 'source', pressed: true, lit: pick, tap: () => HXA.App.pickSource(), label: 'Pick the spot stamp copies from' }
+    ];
+    row(
+      DB.rows.list,
+      (t === 'reshape' ? does : t === 'stamp' ? source : []).concat([
+        sure('clear', 'retouch', () => HXA.App.clearRetouch(), 'Take every stroke away')
+      ]),
+      'tools'
+    );
+    brushRow(r.param, HXA.App.setRetouchParam, 'Hold to see the picture without the strokes');
+  }
+
+  // the bottom row every brush shares: what the slider moves, and hold to compare
+  function brushRow(param, pickParam, compareLabel) {
     const acts = row(
       DB.rows.actions,
       [
-        { text: 'size', lit: b.param === 'size', tap: () => HXA.App.setBrushParam('size'), label: 'The slider sizes the brush' },
+        { text: 'size', pressed: true, lit: param === 'size', tap: () => pickParam('size'), label: 'The slider sizes the brush' },
         {
           text: 'strength',
-          lit: b.param === 'strength',
-          tap: () => HXA.App.setBrushParam('strength'),
+          pressed: true,
+          lit: param === 'strength',
+          tap: () => pickParam('strength'),
           label: 'The slider sets how strong a stroke is'
         },
-        { text: 'hold to compare', label: 'Hold to see the picture without adjust' }
+        { text: 'hold to compare', label: compareLabel }
       ],
       'actions'
     );
@@ -987,6 +1028,7 @@ window.HXA = window.HXA || {};
     onPress,
     shown,
     adjShown,
+    brushShown,
     hueName,
     clearActions: () => {
       actionsFor = -1;

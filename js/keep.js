@@ -115,6 +115,7 @@ window.HXA = window.HXA || {};
       adjGroup: st.adjGroup,
       adjParam: st.adjParam,
       brush: st.brush,
+      retouch: { ...st.retouch, picking: false },
       tone: st.tone,
       trying: trying(),
       look: lookNow()
@@ -127,7 +128,21 @@ window.HXA = window.HXA || {};
       names = st.plates.map(p => p.name);
     return (
       HXA.History.pictureKey() +
-      JSON.stringify([names, st.sel, st.crop, st.ratio, st.dest, st.mode, st.adjGroup, st.adjParam, st.brush, st.tone])
+      JSON.stringify([
+        names,
+        st.sel,
+        st.crop,
+        st.ratio,
+        st.dest,
+        st.mode,
+        st.adjGroup,
+        st.adjParam,
+        st.brush,
+        st.tone,
+        st.retouch.set,
+        st.retouch.src,
+        st.retouch.how
+      ])
     );
   }
 

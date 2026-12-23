@@ -57,7 +57,10 @@ Every ruling and correction Nate gave, in plain words, and what proves it holds.
 | 51 | (20 Dec) saving while something is being tried asks first: apply and save, save without, stay | `behaviour_check.py`: all three answers, with the deck hidden too |
 | 52 | (20 Dec) a centre that went under the deck can be picked up again, and the deck fades while it moves | `tools/check.js`; the feel needs his finger |
 | 53 | (20 Dec) zoom with two fingers, a readout, a double tap for the whole picture; perspective by the usual names | `behaviour_check.py`: zoom stops at 800 %, the save is not zoomed; the tipped crop holds only picture |
-| 54 | (23 Dec) reports go to an email made just for the apps | `tell` in js/db.js: empty hides the send word until he has the address |
+| 54 | (23 Dec) reports go to an email made just for the apps, innate.app.builds@gmail.com; the maker's name is InNate Corporus | `tell` and `maker` in js/db.js; the notes page sends to it (`found_check.py guide`) |
 | 55 | (23 Dec) look, don't take: all rights reserved | LICENSE |
 | 56 | (23 Dec) chat lines stay out of the public repo; the README stays | this list is in plain words; his own lines are in his fallback folder |
 | 57 | (23 Dec) work is never lost to a reload | `tools/scripts/keep_check.py` |
+| 58 | (18 and 23 Dec) retouch: stamp, blemish fix, smooth, reshape (enlarge, reduce, move); no skin tone tool, no red-eye remover | `retouch_check.py every_tool`; the dial holds those four and nothing else |
+| 59 | (23 Dec) skin stays skin: pores, hairs and edges stay under smooth | read by eye at full size on his two selfies; only what is under the fine detail is evened (retouch.js, smooth) |
+| 60 | (23 Dec) the iPhone's two bottoms: the black strip under the home-screen app is known, and Chrome's bottom row comes and goes | `retouch_check.py fits`: three heights, and a height that changes in the middle of a stroke |

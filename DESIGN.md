@@ -80,6 +80,16 @@ An effect from the picks and an opened mask are trials: on the picture straight 
 - **The crop** is drawn as lines only, like the mask: dashed edges, a thirds grid in the beam's light, a lit corner at each corner. While framing the whole view shows (black only outside a levelled photo); leaving frame shows the crop.
 - **The brush** is a dashed ring the size of the stroke, only while the finger is down.
 
+## Retouch (α0.6)
+
+- **The fifth group in adjust.** The photo stands whole above the deck; the dial is the tool (stamp, blemish fix, smooth, reshape), the slider its brush. Every tool keeps its own size and strength.
+- **Lines only, as everywhere on the photo:** the dashed ring is the brush, only while the finger is down. Stamp's source is a small cross with an open middle, so the spot itself can be seen; while he paints it travels with the finger, with a ring of its own.
+- **Blemish fix lands when the finger lifts:** the ring is an aim until then.
+- **A pinch is never a stroke.**
+- **undo and redo at the top** go stroke by stroke while retouch is open; the number counts strokes and lines together.
+- **Hints here are one line:** the list row sits right under them.
+- **A group with changes waiting** wears its dot in the gap after the word, so five groups and apply stay inside the deck.
+
 ## History (α0.5)
 
 - **undo and redo** sit either side of guide, each with how many lines it can walk; dim at nought.
@@ -127,4 +137,5 @@ The standard editor names (layers, mask, blend names, zoom blur…), nothing inv
 | no word cut, hints inside the beam | `tools/check.js`: every section, every word whole, every hint inside the edges |
 | adjust and looks read whole | `tools/check.js`: every adjust and looks state, words whole, hints inside, every control inside the deck |
 | the save is the screen | `tools/check.js`: the saved render against the screen, with a crop, a level, a turn, a mirror and adjust on |
+| retouch: every tool, only under the brush, the save, a reload, the fit | `tools/scripts/retouch_check.py` |
 | the home arrives, loops, stops behind a photo | `tools/check.js`: running after load; lit grows lamp < cone < hologram; no loop once a photo lands |

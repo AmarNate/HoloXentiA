@@ -30,6 +30,7 @@ window.HXA = window.HXA || {};
     if (mode === 'save') cropGuide(svg, p);
     if (HXA.Frame.framing()) frameLines(svg, p);
     if (ring) brushRing(svg, ring);
+    if (mode === 'adjust' && HXA.Brush.open()) svg.innerHTML += HXA.Brush.marks((x, y) => onScreen(p, x, y));
     const z = zoomSelected();
     if (mode === 'effects' && z) centreRing(svg, p, z.centre);
     // the lines stay on the photo: zoomed in, a mask's oval can reach past its edges (α0.5)
@@ -196,7 +197,7 @@ window.HXA = window.HXA || {};
       p = Li.L.plate,
       base = P.state.plates[0],
       [u, v] = shownAt(e),
-      [x, y] = HXA.Frame.toStack(u, v, false),
+      [x, y] = HXA.Brush.below(...HXA.Frame.toStack(u, v, false)),
       // the ring stays finger-size on the screen, so zoomed in the stroke is finer on the photo (α0.5)
       r = ((b.size / 2) * HXA.Frame.size(false).w) / (p.w * HXA.Frame.zoomNow()) / Math.min(base.W, base.H),
       a = (b.strength / 100) * 0.12;
@@ -205,6 +206,34 @@ window.HXA = window.HXA || {};
     lastPaint = [x, y];
     const [sx, sy] = HXA.Frame.shownToScreen(u, v);
     ring = { x: p.x + sx * p.w, y: p.y + sy * p.h, r: b.size / 2 };
+    drawOver(P.state.mode);
+    HXA.Compositor.request();
+  }
+
+  // where a finger is, as retouch wants it (α0.6): on the photo as it came, on the stage, and the brush's radius on both
+  // (the ring stays finger-size on the screen, so zoomed in the brush is finer on the photo)
+  function brushAt(e) {
+    const p = Li.L.plate,
+      base = P.state.plates[0],
+      rt = P.state.retouch,
+      sr = rt.set[P.state.adjParam.retouch].size / 2,
+      [u, v] = shownAt(e),
+      [x, y] = HXA.Frame.toStack(u, v, false),
+      [sx, sy] = HXA.Frame.shownToScreen(u, v);
+    return { x, y, sx: p.x + sx * p.w, sy: p.y + sy * p.h, sr, r: sr / perPixel(p) / Math.min(base.W, base.H) };
+  }
+
+  // the stroke of retouch under the finger ends, or is taken back (brush.js decides), and the screen says so
+  function endStroke() {
+    if (!HXA.Brush.busy()) return;
+    HXA.Brush.cancel();
+    HXA.App.changed('picture');
+  }
+
+  // one move of the finger while retouch is open
+  function retouch(e, first) {
+    if (first) HXA.Brush.down(brushAt(e));
+    else HXA.Brush.move(brushAt(e));
     drawOver(P.state.mode);
     HXA.Compositor.request();
   }
@@ -301,6 +330,7 @@ window.HXA = window.HXA || {};
     }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     start = snapshot();
+    if (pts.size > 1) endStroke(); // a pinch, not a stroke (α0.6)
     if (pts.size > 1) lastPaint = ring = null; // a second finger ends the stroke (review, α0.5): no line across the photo
     if (pts.size === 1 && doubleTap(e)) return;
     if (P.state.mode !== 'adjust') return;
@@ -308,7 +338,7 @@ window.HXA = window.HXA || {};
       const [u, v] = shownAt(e);
       start.grab = pts.size === 1 ? cropGrab(u, v) : null;
       start.cropAt = { ...P.state.frame.crop };
-    } else if (painting() && pts.size === 1) paint(e, true);
+    } else if (painting() && pts.size === 1) (HXA.Brush.open() ? retouch : paint)(e, true);
   }
 
   function moved(e) {
@@ -334,7 +364,7 @@ window.HXA = window.HXA || {};
       [dx, dy] = HXA.Frame.deltaToStack(du, dv, whole, from); // the photo's own units, through crop, turn and tip
     if (mode === 'adjust') {
       if (whole && start.grab) moveCrop(start, du, dv);
-      else if (painting() && pts.size === 1) return paint(e, false);
+      else if (painting() && pts.size === 1) return HXA.Brush.open() ? HXA.Brush.busy() && retouch(e, false) : paint(e, false);
       return;
     }
     if ((mode === 'mask' && start.shutter) || (mode === 'effects' && start.centre)) dragging(true);
@@ -426,6 +456,7 @@ window.HXA = window.HXA || {};
     dragging(false);
     if (!pts.size) grabbed = false;
     start = pts.size ? snapshot() : null;
+    if (!pts.size && HXA.Brush.busy() && HXA.Brush.up()) return HXA.App.changed('picture');
     if (!pts.size && (ring || lastPaint)) {
       if (P.state.brush.mode === 'erase') HXA.Adjust.rubbedOut(); // everything rubbed out is nothing waiting (α0.5.1)
       ring = null;
@@ -482,7 +513,17 @@ window.HXA = window.HXA || {};
       true
     );
     // a finger the browser took back (a cancel sent to another element) is let go here too, never left holding
-    document.addEventListener('pointercancel', e => (pending = null) || (pts.has(e.pointerId) && up(e)), true);
+    // (a stroke of retouch it interrupted is judged like one a second finger interrupts, α0.6)
+    document.addEventListener(
+      'pointercancel',
+      e => {
+        pending = null;
+        if (!pts.has(e.pointerId)) return;
+        endStroke();
+        up(e);
+      },
+      true
+    );
   }
 
   HXA.Touch = { init, drawOver, placeTouch, fitWhole, CONTROLS, grabbing: () => grabbed };

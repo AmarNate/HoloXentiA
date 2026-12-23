@@ -1,6 +1,6 @@
 # HoloXentiA (HXA)
 
-Nate's own photo editor: a hologram bench, phone-first, built for him alone.
+By InNate Corporus. Nate's own photo editor: a hologram bench, phone-first.
 
 **Designed and directed by Nate. Built by Claude. Nate wrote no code.**
 
@@ -29,6 +29,7 @@ python3 tools/scripts/make_photos.py          # stand-in photos, made here; none
 python3 tools/scripts/found_check.py          # everything the health check of 22 Dec found
 python3 tools/scripts/keep_check.py           # nothing lost: reload, full, refused, two tabs, unreadable
 python3 tools/scripts/behaviour_check.py      # history, trials, looks, zoom, perspective, the save question
+python3 tools/scripts/retouch_check.py        # stamp, blemish fix, smooth, reshape with real fingers; FACE=photo.jpg adds a photo
 python3 tools/scripts/random_check.py 11 120  # random steps, undo to the start and redo to the end, every picture exact
 node tools/check.js index.html tools/out/plates tools/out/suite
 ```
@@ -48,6 +49,9 @@ node tools/check.js index.html tools/out/plates tools/out/suite
 | `js/history.js` | the list of everything applied; undo, redo; the kept picture under what is being tried |
 | `js/frame.js` | the frame: rotate, flip, straighten, the crop kept inside the picture, the maps between screen and photo |
 | `js/adjust.js` | adjust: light and colour, grading, detail, dodge & burn strokes; runs after the layers, before the effects |
+| `js/retouch.js` | retouch: the strokes worked out on the graphics chip, only inside their own box |
+| `js/reshape.js` | reshape's grid: where every point of the picture is read from |
+| `js/brush.js` | the hands of retouch: the waiting pass, a stroke under the finger, where a blemish is filled from |
 | `js/compositor.js` | stacking the layers (blends, opacity, masks), then the effects; the full-size save |
 | `js/export.js` | save: the frame, the file, the share sheet |
 | `js/light.js` | the layout and the light: beam, backlight, the X |

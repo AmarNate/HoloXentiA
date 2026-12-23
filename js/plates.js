@@ -28,10 +28,11 @@ window.HXA = window.HXA || {};
     // adjust (α0.3): live values, the group and option on the dial, the grading tone, the brush, the frame
     adj: freshAdjust(),
     adjGroup: 'light',
-    adjParam: { light: 'exposure', colour: 'warmth', detail: 'clarity', frame: 'crop' },
+    adjParam: { light: 'exposure', colour: 'warmth', detail: 'clarity', frame: 'crop', retouch: 'blemish' },
     tone: 'shadows',
     brush: { mode: 'dodge', param: 'size', size: DB.brush.size[2], strength: DB.brush.strength[2] },
     frame: freshFrame(),
+    retouch: freshRetouch(), // α0.6: the strokes waiting for apply, and each tool's brush
     comparing: false, // hold to compare: the picture without adjust, for a moment
     // looks (α0.3): the ones he saved, and a look being tried (kept only by apply)
     yours: [],
@@ -54,6 +55,15 @@ window.HXA = window.HXA || {};
     a.grade = {};
     DB.adjust.tones.forEach(t => (a.grade[t] = { h: t === 'shadows' ? 200 : t === 'midtones' ? 30 : 40, a: 0 }));
     return a;
+  }
+
+  // retouch as it opens: no strokes, every tool at its starting size and strength (α0.6)
+  // ops: the strokes, in order; gone: what undo took back (each step a list of strokes); over: they were painted on top
+  // of what was waiting in light, colour or detail; src: where stamp copies from; how: what reshape does
+  function freshRetouch() {
+    const set = {};
+    for (const k in DB.retouch.tools) set[k] = { size: DB.retouch.tools[k].size[2], strength: DB.retouch.tools[k].strength[2] };
+    return { ops: [], gone: [], over: false, src: null, picking: false, how: 'push', param: 'size', set };
   }
 
   // the frame as it came: no turn, no mirror, level, the whole picture
@@ -227,6 +237,7 @@ window.HXA = window.HXA || {};
     state,
     freshAdjust,
     freshFrame,
+    freshRetouch,
     decode,
     addPlate,
     removePlate,

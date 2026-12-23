@@ -1,4 +1,4 @@
-# HXA α0.5.1 · every function
+# HXA α0.6 · every function
 
 Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in photos (tools/scripts/make_photos.py), 402 x 874, touch, software graphics.
 
@@ -16,7 +16,7 @@ Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in
 | 8 | a photo lands: the home stops moving | no loop behind the photo | running false | PASS |
 | 9 | + layer (two at once) | adds both on top, screen | 3 plates, picture moved 148.6, mean 42.7 -> 116.9 | PASS |
 | 10 | screen drops black | black around particles vanishes: the photo shows there unchanged | corner pixel 17,20,63, on the photo alone 17,20,63 | PASS |
-| 11 | frame time, 3 plates, slider moving | under 35.7 ms (28 fps) on the phone | test machine (software graphics): median 17.1 ms, worst 18.4 ms; phone reads its own in the guide | NEEDS HIS HANDS |
+| 11 | frame time, 3 plates, slider moving | under 35.7 ms (28 fps) on the phone | test machine (software graphics): median 19.5 ms, worst 23.8 ms; phone reads its own in the guide | NEEDS HIS HANDS |
 | 12 | back to screen | the same picture as before | diff 0.00 | PASS |
 | 13 | blend dial: tap a neighbour | that blend is chosen and moves to the middle | colour dodge | PASS |
 | 14 | blend dial: swipe right | turns back towards the darker blends | screen | PASS |
@@ -48,7 +48,7 @@ Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in
 | 40 | remove mask | asks once more, then removes it; picture as before | asked 1, mask null, diff to before 0.00 | PASS |
 | 41 | effects (none yet) | says so: pick an effect | pick an effect | PASS |
 | 42 | the picks | every effect as its own preview of the picture with it | 15 picks, 15 different previews | PASS |
-| 43 | tap each pick, then cancel | the effect is tried on the picture (defaults, % of pixels); cancel puts the picture back exactly | rgbsplit 83.4%, glow 46.9%, zoom 69.9%, motion 87.3%, fade 90.0%, vibrance 82.0%, sharpen 0.2%, halation 95.5%, grain 68.5%, leak 60.1%, bokeh 85.6%, vignette 71.1%, mono 93.2%, rays 96.2%, glitch 83.0%; after cancels 0 px differ, 0 in the stack | PASS |
+| 43 | tap each pick, then cancel | the effect is tried on the picture (defaults, % of pixels); cancel puts the picture back exactly | rgbsplit 83.4%, glow 46.9%, zoom 69.9%, motion 87.3%, fade 90.0%, vibrance 82.0%, sharpen 0.2%, halation 95.5%, grain 68.5%, leak 60.1%, bokeh 85.6%, vignette 71.1%, mono 93.2%, rays 96.2%, glitch 84.7%; after cancels 0 px differ, 0 in the stack | PASS |
 | 44 | leave while trying | the trial is thrown away (only apply keeps it) | 0 in the stack, trial null | PASS |
 | 45 | an effect option (glow range) on the dial + slider | the value and the picture follow | 353°, moved 84.0 | PASS |
 | 46 | apply | the tried effect becomes a line in the history, its pick wears the number, the picture does not move | 1 line, number 1, moved 0.00 | PASS |
@@ -75,7 +75,7 @@ Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in
 | 67 | save: camera roll | a JPEG 1080 x 1350 with the stack in it | file 1080 x 1350, 288 KB | PASS |
 | 68 | save: instagram | a JPEG 1080 x 1350 with the stack in it | file 1080 x 1350, 288 KB | PASS |
 | 69 | share sheet | opens the iPhone share sheet (Save Image, Instagram) | the test browser has no share sheet; it downloads instead | NEEDS HIS HANDS |
-| 70 | adjust | opens on a row of light · colour · detail · frame, light lit, its dial under it | light · colour · detail · frame · apply (lit light) | PASS |
+| 70 | adjust | opens on a row of light · colour · detail · frame · retouch, light lit, its dial under it | light · colour · detail · frame · retouch · apply (lit light) | PASS |
 | 71 | blend hints and adjust hints apart | colour and saturation keep their blend hints in layers; adjust has its own | takes this layer's colour | takes how vivid this layer is | more or less colour everywhere | PASS |
 | 72 | every adjust slider (light, colour, detail) | each changes the picture, live, nothing to apply | exposure 99.6%, contrast 36.7%, highlights 23.0%, shadows 9.9%, whites 1.7%, blacks 3.6%, warmth 37.2%, tint 27.2%, saturation 30.5%, clarity 9.8%, texture 21.7%, dehaze 29.6%, noise 26.8% | PASS |
 | 73 | a dot on what was changed | every option moved wears a dot on the dial | 6 dotted on light (6 moved) | PASS |
@@ -117,13 +117,13 @@ Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in
 | 109 | hold one of yours: remove | hold shows rename and remove; remove asks once more | rename · remove; 0 left | PASS |
 | 110 | looks reads whole | every word whole, every hint inside, every control inside the deck | 3 states clean | PASS |
 | 111 | a wide photo (16:9) | sits in the middle of the room, whole, with the deck clear of it (or nearly) | layers 0% under the deck, effects 0% under the deck, adjust 0% under the deck, looks 0% under the deck | PASS |
-| 112 | every option of the eight new effects | each slider changes the picture (share of pixels changed between its low and high end) | halation.amount 45.1%, halation.size 27.9%, halation.threshold 74.8%, grain.amount 89.5%, grain.size 79.8%, grain.colour 99.8%, leak.colour 79.4%, leak.edge 91.1%, leak.spread 96.4%, leak.strength 62.8%, bokeh.blur 6.8%, bokeh.discs 1.2%, vignette.amount 76.1%, vignette.size 100.0%, vignette.soft 85.2%, mono.amount 94.2%, mono.contrast 93.2%, mono.tint 100.0%, mono.tone 99.4%, rays.length 85.4%, rays.strength 65.6%, rays.threshold 83.6%, rays.colour 68.0%, glitch.bands 43.3%, glitch.shift 28.3%, glitch.tears 59.7%, glitch.scanlines 81.5% | PASS |
-| 113 | glitch: reroll | a new random glitch, the same settings | seed 2815 -> 6124, 36% of pixels moved | PASS |
+| 112 | every option of the eight new effects | each slider changes the picture (share of pixels changed between its low and high end) | halation.amount 45.1%, halation.size 27.9%, halation.threshold 74.8%, grain.amount 89.5%, grain.size 79.8%, grain.colour 99.8%, leak.colour 79.4%, leak.edge 91.1%, leak.spread 96.4%, leak.strength 62.8%, bokeh.blur 6.8%, bokeh.discs 1.2%, vignette.amount 76.1%, vignette.size 100.0%, vignette.soft 85.2%, mono.amount 94.2%, mono.contrast 93.2%, mono.tint 100.0%, mono.tone 99.4%, rays.length 85.4%, rays.strength 65.6%, rays.threshold 83.6%, rays.colour 68.0%, glitch.bands 30.7%, glitch.shift 26.7%, glitch.tears 58.8%, glitch.scanlines 81.4% | PASS |
+| 113 | glitch: reroll | a new random glitch, the same settings | seed 4391 -> 9815, 44% of pixels moved | PASS |
 | 114 | bokeh: the oval stays sharp | opens with its mask on and inverted | mask [true,true]; row apply bokeh · cancel | PASS |
-| 115 | vignette / light rays: drag the centre | a ring on the photo; dragging it moves the effect | vignette: ring 1, centre 0.50,0.50 -> 0.63,0.42, 75% moved; rays: ring 1, centre 0.50,0.45 -> 0.63,0.37, 37% moved | PASS |
-| 116 | the saved file matches the screen (glitch, grain, halation, vignette) | the same picture, the same way up, the same glitch roll | mean difference 0.95 (turned over 37.0) | PASS |
+| 115 | vignette / light rays: drag the centre | a ring on the photo; dragging it moves the effect | vignette: ring 1, centre 0.50,0.50 -> 0.63,0.42, 75% moved; rays: ring 1, centre 0.50,0.45 -> 0.63,0.37, 39% moved | PASS |
+| 116 | the saved file matches the screen (glitch, grain, halation, vignette) | the same picture, the same way up, the same glitch roll | mean difference 0.97 (turned over 37.6) | PASS |
 | 117 | the new effects read whole | every word whole, every hint inside, every control inside the deck | 8 states clean | PASS |
-| 118 | hold X | opens the guide at its page list | guide true, 34 pages | PASS |
+| 118 | hold X | opens the guide at its page list | guide true, 39 pages | PASS |
 | 119 | a guide page | what it is, how to use it, why it is here | zoom blur: what it is / how to use it / why it is here | PASS |
 | 120 | next page | the next part | motion blur | PASS |
 | 121 | notes | kept on the phone | stored "test note" | PASS |
@@ -133,9 +133,116 @@ Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in
 | 125 | back (save open) | closes the beam | mode closed | PASS |
 | 126 | back twice (all closed) | start over?, then an empty bench | "start over?", 0 plates, empty true | PASS |
 | 127 | all 17 blends (two colour photos) | each draws its own picture | all distinct | PASS |
-| 128 | save past the canvas limit (24 MP) | full size through the bundled encoder | 6000 x 4000 in 2.5 s on the test machine | PASS |
+| 128 | save past the canvas limit (24 MP) | full size through the bundled encoder | 6000 x 4000 in 4.5 s on the test machine | PASS |
 | 129 | phone turned sideways | asks to turn it upright | note shown true | PASS |
 | 130 | page errors | zero | none | PASS |
+
+## Retouch: stamp, blemish fix, smooth, reshape, with real fingers
+
+| What is proven | Result |
+|---|---|
+| retouch: the whole photo above the deck | PASS |
+| stamp asks for its source first | PASS |
+| the first tap picks the source, paints nothing, and a cross shows it | PASS |
+| stamp: changes the picture under the finger | PASS |
+| stamp: outside the brush not one pixel changes (full size) | PASS |
+| stamp: undo at the top takes the stroke back, exactly | PASS |
+| stamp: redo brings it back, exactly | PASS |
+| blemish fix: changes the picture under the finger | PASS |
+| blemish fix: outside the brush not one pixel changes (full size) | PASS |
+| blemish fix: undo at the top takes the stroke back, exactly | PASS |
+| blemish fix: redo brings it back, exactly | PASS |
+| smooth: changes the picture under the finger | PASS |
+| smooth: outside the brush not one pixel changes (full size) | PASS |
+| smooth: undo at the top takes the stroke back, exactly | PASS |
+| smooth: redo brings it back, exactly | PASS |
+| push: changes the picture under the finger | PASS |
+| push: outside the brush not one pixel changes (full size) | PASS |
+| push: undo at the top takes the stroke back, exactly | PASS |
+| push: redo brings it back, exactly | PASS |
+| enlarge: changes the picture under the finger | PASS |
+| enlarge: outside the brush not one pixel changes (full size) | PASS |
+| enlarge: undo at the top takes the stroke back, exactly | PASS |
+| enlarge: redo brings it back, exactly | PASS |
+| reduce: changes the picture under the finger | PASS |
+| reduce: outside the brush not one pixel changes (full size) | PASS |
+| reduce: undo at the top takes the stroke back, exactly | PASS |
+| reduce: redo brings it back, exactly | PASS |
+| no page errors | PASS |
+| restore puts a reshaped part back | PASS |
+| blemish fix lands where the finger lifts, the ring shows while aiming | PASS |
+| blemish fix: a pinch zooms and leaves no mark | PASS |
+| smooth: a pinch zooms and leaves no mark | PASS |
+| reshape: a pinch zooms and leaves no mark | PASS |
+| stamp: a pinch zooms and leaves no mark | PASS |
+| no page errors | PASS |
+| zoomed in: the brush paints where the finger is | PASS |
+| turned, mirrored, cropped and levelled: the brush paints where the finger is | PASS |
+| tipped by perspective: the brush paints where the finger is | PASS |
+| painting on a reshaped part lands under the finger | PASS |
+| light first, applied out of order: the painted light stays where he saw it | PASS |
+| reshape first, applied out of order: the painted light stays where he saw it | PASS |
+| undo counts the strokes while retouching | PASS |
+| a dot on every tool used | PASS |
+| apply: one line, the same picture, the pass empty | PASS |
+| undo takes the whole pass back, exactly | PASS |
+| redo: the same picture | PASS |
+| effects on top come and go over it | PASS |
+| leaving adjust drops the pass, and says how to get it back | PASS |
+| redo in retouch brings it back | PASS |
+| clear asks, then takes every stroke | PASS |
+| and one redo brings them all back | PASS |
+| save asks about it | PASS |
+| apply and save keeps it | PASS |
+| hold to compare: without the strokes, then back | PASS |
+| no page errors | PASS |
+| uneven.png: every tool is in the save as on the screen | PASS |
+| landscape_4x3.jpg: the save is as near to the screen inside a stroke as a save can be | PASS |
+| tall_9x16.jpg: the save is as near to the screen inside a stroke as a save can be | PASS |
+| wide_16x9.jpg: the save is as near to the screen inside a stroke as a save can be | PASS |
+| 0e5a97a9-image.jpg: every tool is in the save as on the screen | PASS |
+| a pinch or a second finger keeps what waits for redo | PASS |
+| a pass set aside survives a pinch | PASS |
+| and an undo in the history | PASS |
+| a stroke taken back is gone from the picture too, and no ring stays | PASS |
+| a long hold stays when a second finger lands, and stops there | PASS |
+| a long stroke stays, and the top counts it | PASS |
+| a pinch does not move the source | PASS |
+| with the deck hidden undo and redo still go both ways | PASS |
+| a touch the phone takes back leaves no mark | PASS |
+| Escape in the middle of an aim: the pass is set aside whole, nothing lands | PASS |
+| no page errors | PASS |
+| light painted over a waiting reshape lands under the finger, exposure waiting too | PASS |
+| undo and redo of the reshape under it: the same picture | PASS |
+| light painted over a waiting reshape lands under the finger | PASS |
+| undo and redo of the reshape under it: the same picture | PASS |
+| a damaged or newer pass: what can be read comes back, the rest is left out | PASS |
+| a reload in the middle of a pass: the pass, the source and the line come back, every pixel | PASS |
+| and undo still goes stroke by stroke | PASS |
+| the graphics chip dropped and back: the same picture | PASS |
+| no page errors | PASS |
+| another photo at the bottom: retouch made on the old one goes | PASS |
+| start over: a clean pass | PASS |
+| the photo's own edges stay where they are under a push | PASS |
+| blemish fix in the corners and at both sizes | PASS |
+| one_px.jpg: nothing breaks | PASS |
+| tiny.jpg: nothing breaks | PASS |
+| panorama.jpg: nothing breaks | PASS |
+| tall_panorama.jpg: nothing breaks | PASS |
+| transparent.png: nothing breaks | PASS |
+| grey16.png: nothing breaks | PASS |
+| a black photo: retouch adds no light and no stain | PASS |
+| a white photo: retouch adds no light and no stain | PASS |
+| home screen (874): every word whole, nothing over anything | PASS |
+| home screen: the height changes in the middle of a stroke: the stroke stays, nothing breaks | PASS |
+| chrome, no row (790): every word whole, nothing over anything | PASS |
+| chrome, no row: the height changes in the middle of a stroke: the stroke stays, nothing breaks | PASS |
+| chrome with its row (708): every word whole, nothing over anything | PASS |
+| chrome with its row: the height changes in the middle of a stroke: the stroke stays, nothing breaks | PASS |
+| undo at 40 retouch steps of three strokes: under a second on the test machine | PASS |
+| forty steps keep a few kilobytes | PASS |
+| the grids kept never pass sixteen | PASS |
+| smooth under a moving finger: the last move costs no more than the first ones, and the picture is the one worked out whole | PASS |
 
 ## What the health check of 22 December and the cold review found
 
@@ -181,6 +288,7 @@ Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in
 | 48 megapixels: the size shown is the size of the file | PASS |
 | the picture changed while the file was made: the old file is thrown away | PASS |
 | the sixth layer is chosen in view | PASS |
+| every file is asked for by this version, so a phone never mixes two builds | PASS |
 | the guide fits the app: mask, zoom, perspective, where the photo is, the version and its patches | PASS |
 
 ## Kept work: reload, full, refused, two tabs, unreadable
@@ -269,6 +377,6 @@ Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in
 
 | What is proven | Result |
 |---|---|
-| 98 pictures, the same steps on α0.5 and on this build: every pixel the same | PASS |
+| 98 pictures, the same steps on both builds: every pixel the same | PASS |
 
-**240 pass, 4 need his hands, 0 fail.**
+**343 pass, 4 need his hands, 0 fail.**

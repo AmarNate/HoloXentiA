@@ -7,6 +7,7 @@
  * A line is one of:
  *   { kind: 'effect', e }                  an effect with its settings and its mask
  *   { kind: 'adjust', section, adj, strokes } one section of adjust (light keeps the dodge & burn it was applied with)
+ *   { kind: 'retouch', ops }                a pass of retouch: its strokes, as paths (α0.6)
  *   { kind: 'look', name, recipe, strength } or { kind: 'look', none: true }   the look laid on top of everything
  *   { kind: 'frame', frame }               the crop, level, turn and mirror (always the last copy)
  * Effects and adjust lines run in his order on the stacked layers. A look is never in that order: the newest look
@@ -66,7 +67,7 @@ window.HXA = window.HXA || {};
     if (l.strokes) HXA.Adjust.forgetLine(l.strokes);
   }
 
-  // a new photo at the bottom of the layers: the frame lines and light's strokes belonged to the old one and go;
+  // a new photo at the bottom of the layers: the frame lines, retouch and light's strokes belonged to the old one and go;
   // every other line stays, in its place (review, α0.5: α0.4.1 kept adjust and effects through this too)
   function forgetPhoto() {
     const st = P.state;
@@ -74,7 +75,7 @@ window.HXA = window.HXA || {};
     st.lines = st.lines.filter((l, i) => {
       forget(l);
       if (l.strokes) l.strokes = null;
-      if (l.kind !== 'frame') return true;
+      if (l.kind !== 'frame' && l.kind !== 'retouch') return true;
       if (i < st.at) at--;
       return false;
     });
@@ -104,6 +105,7 @@ window.HXA = window.HXA || {};
   function stepOf(l) {
     if (l.kind === 'effect') return { kind: 'effect', e: l.e };
     if (l.kind === 'adjust') return { kind: 'adjust', adj: l.adj, strokes: l.strokes || NO_STROKES, always: true };
+    if (l.kind === 'retouch') return { kind: 'retouch', ops: l.ops };
     return null;
   }
 
@@ -132,15 +134,20 @@ window.HXA = window.HXA || {};
     return n && !n.none ? HXA.App.atStrength(n.recipe, n.strength) : null;
   }
 
-  // what is being worked on and not applied yet, drawn live over the done lines: adjust's waiting changes,
-  // the effect being tried (with its mask), then the look on top
+  // what is being worked on and not applied yet, drawn live over the done lines: retouch and adjust's waiting changes
+  // (whichever was begun first lies under the other, α0.6), the effect being tried (with its mask), then the look on top
   function live() {
     const st = P.state,
-      out = [{ kind: 'adjust', adj: st.adj }];
+      adj = { kind: 'adjust', adj: st.adj },
+      out = !retouching() ? [adj] : st.retouch.over ? [adj, retouchNow()] : [retouchNow(), adj];
     st.effects.forEach(e => out.push({ kind: 'effect', e }));
     const L = lookOnTop();
     return L ? out.concat(ofRecipe(L, true)) : out;
   }
+
+  // retouch has strokes waiting, or is open (then the picture under the finger is kept ready for it)
+  const retouching = () => P.state.retouch.ops.length > 0 || HXA.Brush.open();
+  const retouchNow = () => ({ kind: 'retouch', ops: P.state.retouch.ops, live: true });
 
   // everything on the picture now, as steps: the done lines, then the live ones (the save runs this)
   const now = () => doneSteps().concat(live());
@@ -162,45 +169,85 @@ window.HXA = window.HXA || {};
   // text is not handed over; the kept bench is written again only when it changes)
   function pictureKey() {
     const st = P.state;
-    return JSON.stringify([layersKey(), st.hrev, st.at, st.adj, st.frame, st.effects, st.look, HXA.Adjust.strokesRev()]);
+    return JSON.stringify([layersKey(), st.hrev, st.at, st.adj, st.frame, st.effects, st.look, HXA.Adjust.strokesRev(), HXA.Brush.rev()]);
+  }
+
+  // α0.6: the picture is also kept at every eighth line, the last two of them, so a step back is never worked out from
+  // the first line again (retouch makes long lists: 40 steps back took 2.3 s on the test machine)
+  const REST = 8,
+    RESTS = 2;
+  let rests = []; // { t, lines }
+
+  const starts = (part, lines) => part.length <= lines.length && part.every((l, i) => l === lines[i]);
+
+  // a copy of a buffer's picture, in 'had' when that is the right size
+  function kept(ctx, from, had) {
+    if (!had || had.w !== from.w || had.h !== from.h) {
+      HXA.GL.free(ctx, had);
+      had = HXA.GL.target(ctx, from.w, from.h);
+    }
+    HXA.Compositor.copyInto(from, had);
+    return had;
+  }
+
+  function restAt(ctx, from, lines) {
+    if (!lines.length || lines.length % REST || rests.some(r => r.lines.length === lines.length && starts(r.lines, lines))) return;
+    const old = rests.length < RESTS ? null : rests.shift();
+    rests.push({ t: kept(ctx, from, old && old.t), lines });
   }
 
   // the picture on the screen: layers in 'from', then the done lines (from the bake), then the live steps.
   // α0.5.1: a line added on top (an apply, a redo) runs alone on the bake; before, every line under it ran again
   function screen(ctx, from, to) {
     const lines = done().filter(stepOf);
-    if (!lines.length) return run(ctx, live(), from, to);
-    const key = from.w + 'x' + from.h + '|' + layersKey(),
-      fits = bakeT && key === bakeKey && baked.length <= lines.length && baked.every((l, i) => l === lines[i]);
-    if (fits && baked.length === lines.length) {
+    if (!retouching()) HXA.Retouch.rest(ctx);
+    if (!lines.length) return run(ctx, live(), from, to, passKey(from));
+    const key = from.w + 'x' + from.h + '|' + layersKey();
+    // a rest of another size, or of lines that are gone from the list (not only undone), leaves the chip
+    const stays = r => key === bakeKey && starts(r.lines, P.state.lines.filter(stepOf));
+    rests.filter(r => !stays(r)).forEach(r => HXA.GL.free(ctx, r.t));
+    rests = rests.filter(stays);
+    if (bakeT && key === bakeKey && baked.length === lines.length && starts(baked, lines)) {
       // nothing live on top (no waiting adjust, no trial, no look): the bake is the picture, no copy needed
       if (liveIdle()) return [bakeT, from];
       HXA.Compositor.copyInto(bakeT, from);
-      return run(ctx, live(), from, to);
+      return run(ctx, live(), from, to, passKey(from));
     }
-    if (fits) HXA.Compositor.copyInto(bakeT, from);
-    const more = lines.slice(fits ? baked.length : 0).map(stepOf);
-    [from, to] = run(ctx, more, from, to);
-    if (!bakeT || bakeT.w !== from.w || bakeT.h !== from.h) {
-      HXA.GL.free(ctx, bakeT);
-      bakeT = null;
-      bakeT = HXA.GL.target(ctx, from.w, from.h);
+    // the nearest kept picture under where he is now: the bake, or a rest
+    const near = (bakeT && key === bakeKey ? [{ t: bakeT, lines: baked }] : [])
+      .concat(rests)
+      .filter(r => starts(r.lines, lines))
+      .sort((a, b) => b.lines.length - a.lines.length)[0];
+    if (near) HXA.Compositor.copyInto(near.t, from);
+    for (let i = near ? near.lines.length : 0; i < lines.length; i++) {
+      [from, to] = run(ctx, [stepOf(lines[i])], from, to);
+      if (lines.length - i <= REST * RESTS) restAt(ctx, from, lines.slice(0, i + 1));
     }
-    HXA.Compositor.copyInto(from, bakeT);
+    const old = bakeT;
+    bakeT = null; // if the chip refuses, nothing points at a freed one
+    bakeT = kept(ctx, from, old);
     bakeKey = key;
     baked = lines;
     bakes++;
-    return run(ctx, live(), from, to);
+    return run(ctx, live(), from, to, passKey(from));
+  }
+
+  // what the waiting retouch lies on, as one text: while it stays the same its finished strokes are not worked out again
+  function passKey(from) {
+    const st = P.state,
+      under = st.retouch.over ? [st.adj, HXA.Adjust.strokesRev(), st.comparing] : 0;
+    return JSON.stringify([from.w, from.h, layersKey(), st.hrev, st.at, under]);
   }
 
   // whether the live steps would leave the picture as it is
-  const liveIdle = () => !P.state.effects.length && !lookOnTop() && (P.state.comparing || HXA.Adjust.idle(P.state.adj));
+  const liveIdle = () => !retouching() && !P.state.effects.length && !lookOnTop() && (P.state.comparing || HXA.Adjust.idle(P.state.adj));
 
   // the graphics chip was rebuilt: the bake is made again when needed (adjust.js drops the lines' strokes itself)
   function reset() {
     bakeT = null;
     bakeKey = '';
     baked = [];
+    rests = [];
   }
 
   // how many times the bake was worked out (the check reads it: it must not grow while nothing under it changes)
@@ -209,10 +256,12 @@ window.HXA = window.HXA || {};
   // ── 4. running steps ────────────────────────────────────────────
 
   // every step from 'from', ping-ponging with 'to'; returns [the finished picture, the spare buffer]
-  function run(ctx, steps, from, to) {
+  // key: only on the screen, what the waiting retouch lies on (passKey)
+  function run(ctx, steps, from, to, key) {
     for (const s of steps) {
       if (s.kind === 'adjust') [from, to] = HXA.Adjust.run(ctx, s.adj, from, to, s.always, s.strokes);
       else if (s.kind === 'effect') [from, to] = HXA.FX.run(ctx, [s.e], from, to);
+      else if (s.kind === 'retouch' && !(s.live && P.state.comparing)) [from, to] = HXA.Retouch.run(ctx, s.ops, from, to, s.live && key);
     }
     return [from, to];
   }

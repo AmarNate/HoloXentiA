@@ -4,7 +4,7 @@ H = os.path.dirname(os.path.abspath(__file__)); V = re.search(r"version: '(.*?)'
 run = [l for l in open(H + '/out/suite/functions_run.md').read().split('\n') if l.startswith('|')]
 o = ['# HXA %s · every function' % V, '', 'Made by tools/list_functions.py from the last runs. Do not write in it. Stand-in photos (tools/scripts/make_photos.py), 402 x 874, touch, software graphics.', '', '## Every control, used', ''] + run
 n = {'PASS': sum('| PASS |' in l for l in run), 'FAIL': sum('| FAIL |' in l for l in run), 'HANDS': sum('NEEDS HIS HANDS' in l for l in run)}
-names = {'found_check': 'What the health check of 22 December and the cold review found', 'keep_check': 'Kept work: reload, full, refused, two tabs, unreadable', 't2_a05': 'One history: trials, looks, zoom, perspective, the save question', 'same_as_check': 'The same pictures as the build before'}
+names = {'retouch_check': 'Retouch: stamp, blemish fix, smooth, reshape, with real fingers', 'found_check': 'What the health check of 22 December and the cold review found', 'keep_check': 'Kept work: reload, full, refused, two tabs, unreadable', 't2_a05': 'One history: trials, looks, zoom, perspective, the save question', 'same_as_check': 'The same pictures as the build before'}
 for f, t in names.items():
     p = f'{H}/out/evidence/{f}.json'
     if not os.path.exists(p): continue

@@ -22,9 +22,15 @@ with sync_playwright() as pw:
     a.sec('adjust'); a.dial('dodge & burn'); B=a.box(); base=a.js("GLM.mb()")
     for i in range(10):
         a.drag(B['x']+40+i*20,B['y']+80,B['x']+80+i*20,B['y']+140,n=3); a.tap('apply',True)
-    a.w(200); n=a.js("GLM.mb()"); cv=a.js("HXA.Plates.state.lines.filter(l=>l.strokes&&l.strokes.painted).map(l=>(l.strokes.dodge.width*l.strokes.dodge.height*8)/1048576)"); print('STROKE STEPS',len(cv),'graphics MB per step',round((n-base)/10,2),'canvas MB per step',round(cv[0],2)); G('10 stroke steps')
+    a.w(200); n=a.js("GLM.mb()"); cv=a.js("HXA.Plates.state.lines.filter(l=>l.strokes&&l.strokes.painted).map(l=>JSON.stringify(l.strokes).length/1048576)"); print('STROKE STEPS',len(cv),'graphics MB per step',round((n-base)/10,2),'canvas MB per step',round(cv[0],4)); G('10 stroke steps')
     print('  => 50 painted steps would hold',round(50*((n-base)/10+cv[0])),'MB')
     a.js("(()=>{for(let i=0;i<200&&HXA.History.canUndo();i++)HXA.App.undoRedo('undo')})()"); a.w(200); G('all undone'); a.sec('effects'); a.pick('fade'); a.tap('apply'); a.w(200); G('new line (redo lines let go)'); ok('strokes of dropped lines leave the chip (6 MB of live masks stay)',a.js("GLM.mb()")<base+7,[base,a.js("GLM.mb()")])
+    # retouch (α0.6): strokes, zoom, closing it, saving: what it held is let go
+    a.sec('adjust'); a.tap('retouch'); m=a.js("GLM.mb()")
+    for t in ('smooth','blemish fix','reshape'):
+        a.dial(t)
+        for i in range(4): a.drag(B['x']+60+i*30,B['y']+90,B['x']+120+i*30,B['y']+130,n=4)
+    G('retouch, 12 strokes'); a.tap('apply',True); a.sec('layers'); a.w(200); r1=a.js("GLM.mb()"); a.sec('adjust'); a.tap('retouch'); a.drag(B['x']+60,B['y']+90,B['x']+120,B['y']+130,n=4); a.tap('apply',True); a.sec('layers'); a.w(200); r2=a.js("GLM.mb()"); G('retouch closed'); ok('retouch closed: nothing piles up on the chip',r2<=r1+.5,[m,r1,r2])
     # start over ten times
     r=[]
     for i in range(6):

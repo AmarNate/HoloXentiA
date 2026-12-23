@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     a=App(pw); a.load('portrait_3x4.jpg','square.jpg'); S=a.js; a.snap('s0'); n=0; names=[]
     fx=S("HXA.DB.effectOrder"); looks=['none','neon','film','silver','dusk','mono','THEE']
     def step():
-        k=rnd.choice(['fx','fx','fx','adj','adj','stroke','look','frame','undo','trialdrop'])
+        k=rnd.choice(['fx','fx','fx','adj','adj','stroke','retouch','retouch','look','frame','undo','trialdrop'])
         if k in('fx','trialdrop'):
             a.sec('effects') if a.mode()!='effects' else None; i=rnd.choice(fx); a.pick(i)
             for _ in range(rnd.randint(0,2)): a.slide(rnd.uniform(.05,.95))
@@ -19,6 +19,11 @@ with sync_playwright() as pw:
             o=rnd.choice({'light':['exposure','contrast','shadows','blacks'],'colour':['warmth','tint','saturation'],'detail':['clarity','texture','dehaze','noise']}[g]); a.dial(o); a.slide(rnd.choice([rnd.uniform(.1,.4),rnd.uniform(.6,.9)])); a.tap('apply',True); return o
         if k=='stroke':
             a.sec('adjust') if a.mode()!='adjust' else None; a.tap('light'); a.dial('dodge & burn'); a.tap(rnd.choice(['dodge','burn']),True); B=a.box(); x=B['x']+B['width']*rnd.uniform(.2,.7); y=B['y']+B['height']*rnd.uniform(.2,.7); a.drag(x,y,x+60,y+30); a.tap('apply',True); return 'strokes'
+        if k=='retouch':
+            a.sec('adjust') if a.mode()!='adjust' else None; a.tap('retouch'); t=rnd.choice(['blemish fix','smooth','reshape','stamp']); a.dial(t); a.w(60); B=a.box(); n=rnd.randint(1,3)
+            for _ in range(n+(t=='stamp')): x=B['x']+B['width']*rnd.uniform(.2,.7); y=B['y']+B['height']*rnd.uniform(.2,.7); a.drag(x,y,x+rnd.uniform(-40,40),y+rnd.uniform(-40,40))
+            if S("document.querySelector('.groups').lastChild.disabled"): return 'retouch nothing'
+            a.tap('apply',True); return 'retouch '+t
         if k=='look':
             a.sec('looks') if a.mode()!='looks' else None; i=rnd.choice(looks); a.pick(i)
             if i!='none': a.slide(rnd.uniform(.2,.95))
