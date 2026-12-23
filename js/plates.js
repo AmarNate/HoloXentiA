@@ -78,6 +78,7 @@ window.HXA = window.HXA || {};
   let uids = 0; // every layer its own number, so the history's bake knows which layer is which (α0.5)
   function addPlate(p) {
     p.uid = ++uids;
+    p.key = p.key || HXA.Keep.newKey(); // its name in the kept bench (keep.js)
     p.blend = state.plates.length ? 'screen' : 'normal'; // his layer method: what goes on top is light on black
     p.opacity = 1;
     p.scale = 1;
@@ -142,7 +143,18 @@ window.HXA = window.HXA || {};
     work.height = Math.round(H * k);
     work.getContext('2d').drawImage(bmp, 0, 0, work.width, work.height);
     bmp.close();
-    return { file, W, H, work };
+    return { file, W, H, work, seeThrough: hasHoles(work) };
+  }
+
+  // whether the picture has see-through places (a cut-out PNG): under everything they come out black
+  function hasHoles(cv) {
+    const s = document.createElement('canvas');
+    s.width = s.height = 48;
+    const g = s.getContext('2d');
+    g.drawImage(cv, 0, 0, 48, 48);
+    const d = g.getImageData(0, 0, 48, 48).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 200) return true;
+    return false;
   }
 
   // ── 3. the beam colour ──────────────────────────────────────────
@@ -199,13 +211,13 @@ window.HXA = window.HXA || {};
   }
 
   // a lamp switched off keeps its colour, but always reads against the dark field
-  function liftToContrast(rgb, ratio) {
+  function liftToContrast(rgb, ratio, over) {
     const lum = c => {
       c /= 255;
       return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     };
     const L = p => 0.2126 * lum(p[0]) + 0.7152 * lum(p[1]) + 0.0722 * lum(p[2]);
-    const field = 0.0025;
+    const field = over || 0.0025; // the light behind it (the bench's black when nothing is said)
     let p = rgb.slice();
     for (let i = 0; i < 40 && (L(p) + 0.05) / (field + 0.05) < ratio; i++) p = p.map(c => Math.min(255, c * 1.06 + 2));
     return p.map(Math.round);

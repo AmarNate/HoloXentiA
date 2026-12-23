@@ -2,14 +2,16 @@
  * Contents:
  *   1. the pages: what each part is, how to use it, and why it is there, in plain words
  *   2. the manual: the list of pages, one page at a time, next and back
- *   3. the notes spot: his feedback, kept on this phone, copied out in one tap
+ *   3. the notes spot: feedback, kept on this device, sent or copied out in one tap
+ *   4. (α0.5.1) what changed: this version and the ones before it, newest first
  */
 window.HXA = window.HXA || {};
 
 (function () {
   'use strict';
   const KEY = 'hxa.notes';
-  let at = -1;
+  let at = -1,
+    from = null; // where the keyboard was before the guide opened
 
   // ── 1. the pages ────────────────────────────────────────────────
   // [title, what it is, how to use it, why it is there]
@@ -19,13 +21,25 @@ window.HXA = window.HXA || {};
       'the bench',
       'HXA is a hologram bench. Your photo takes the screen, on pitch black. The X at the bottom is an emitter: it casts the deck, a wide sheet of light, up over the bottom of the photo.',
       'Tap the X, or a section word, to cast the deck up: adjust, layers, effects, looks. Swipe the deck down on its bare glass (or tap the X) and it goes back into the X, so the whole picture is there; anything you are trying stays on, and the deck comes back to it. Swipe up from the X row to bring it back. back closes what is open, save makes the file, guide opens this manual.',
-      'The deck is light only: it can add light over the photo, never dim it, and when it is down nothing is over your picture at all. The field is pitch black so the finished picture is always judged against black. The letters are lights: lit when in use, switched off when not, in your photo\u2019s colour.'
+      'When the deck is down nothing is over your picture at all. While it is up, smoked glass sits behind its letters, smokier over a bright photo, so they can always be read; the picture itself is untouched. The field is pitch black so the finished picture is always judged against black. The letters are lights: lit when in use, switched off when not, in your photo\u2019s colour.'
     ],
     [
       'how the deck reads',
       'Every section reads the same way, top to bottom.',
       'The top row is a dial: the option in use is lit in the middle. Swipe it, or tap a name you can see. Under it is the slider for that option, then its value, then a short hint saying what it does. Then your list (layers or effects), and under that what you can do with the one selected.',
       'One pattern everywhere, so you learn it once.'
+    ],
+    [
+      'zoom',
+      'Your photo closer, up to 800 %, to work on a small part of it.',
+      'Two fingers apart on the photo zoom in, two fingers together zoom out; the spot under them stays under them. The word zoom takes guide\u2019s place at the top while you are in. Tap it, or tap the photo twice, and the whole picture is back. On an upper layer two fingers size the layer instead. Zoomed in, the brush is finer on the photo.',
+      'It is only a view: the save is always the whole picture. Frame and save show the photo whole, because there you place the whole of it.'
+    ],
+    [
+      'where your photo is kept',
+      'On this device, in this browser, and nowhere else. HXA has no server: nothing you open is ever sent away.',
+      'Close HXA, reload it or let the phone put it away: your photo, its layers and every step come back as you left them, also what you were trying. back twice (start over?) throws the bench away. Each tab has a bench of its own. If the device has no room left, HXA says so: save the photo before you close it.',
+      'Your work is where you are. The kept bench is a net, not a gallery: save what is finished to your photos.'
     ],
     [
       'layers',
@@ -42,7 +56,7 @@ window.HXA = window.HXA || {};
     [
       'mask',
       'An oval on the photo. The layer or effect it sits on shows only inside it, fading out across the feather.',
-      'Tap mask on a layer or an effect. It works the moment it appears, there is nothing to apply: the line under the slider says what it is doing (glow shows only inside the oval). The oval shows as thin dashed lines; drag on the photo to move it. size and feather are on the dial. invert flips it, so it shows everywhere except inside the oval: that is how you keep an effect off a face. on and off switch it without losing the oval; hold compare to see the picture without it. done takes you back and the mask stays; the word mask on the layer or effect then says mask · on, mask · inv or mask · off. remove mask asks once more.',
+      'Tap mask on a layer, or on an effect while you are trying it. The line under the slider says what it is doing (glow shows only inside the oval). The oval shows as thin dashed lines; drag on the photo to move it. size and feather are on the dial. invert flips it, so it shows everywhere except inside the oval: that is how you keep an effect off a face. on and off switch it without losing the oval; hold to compare shows the picture without it. apply keeps the mask as it is now and takes you back; cancel puts it back as it was. The word mask then says mask · on, mask · inv or mask · off. remove mask asks once more.',
       'So an effect can live where you want it and nowhere else.'
     ],
     [
@@ -150,7 +164,7 @@ window.HXA = window.HXA || {};
     [
       'save',
       'Makes the finished file at full size.',
-      'Tap save. Pick original, 4:5 post or 9:16 story on the dial; the frame shows dashed on your photo, and you drag it. camera roll saves full size; instagram makes 1080 wide. Tap once to make the file, then tap again for the share sheet, and choose Save Image there or Instagram. If something is still being tried, save asks first: apply and save, save without, or stay.',
+      'Tap save. Pick original, 4:5 post or 9:16 story on the dial; the frame shows dashed on your photo, and you drag it. camera roll saves full size (up to 25 megapixels; the size you see is the size you get); instagram makes 1080 wide. Tap once to make the file, then tap again for the share sheet, and choose Save Image there or Instagram. If something is still being tried, save asks first: apply and save, save without, or stay.',
       'The share sheet only opens straight from a tap, so it takes two.'
     ],
     [
@@ -168,7 +182,7 @@ window.HXA = window.HXA || {};
     [
       'dodge & burn',
       'Light painted by hand: dodge paints light on, burn paints it off, erase rubs it out.',
-      'On the light dial, turn to dodge & burn. The photo stands whole above the deck so every corner is under your finger. Pick dodge, burn or erase, then paint on the photo; the dashed ring is the brush. size and strength switch what the slider moves. clear takes every stroke away (it asks once more). The strokes follow the photo through any crop.',
+      'On the light dial, turn to dodge & burn. The photo stands whole above the deck so every corner is under your finger. Pick dodge, burn or erase, then paint on the photo; the dashed ring is the brush. size and strength switch what the slider moves. clear takes every stroke away (it asks once more); so does reset all. The strokes follow the photo through any crop.',
       'The way a darkroom printer shaped light: on a face, an eye, the edge of a glow.'
     ],
     [
@@ -185,8 +199,8 @@ window.HXA = window.HXA || {};
     ],
     [
       'frame',
-      'crop, straighten, rotate and flip.',
-      'While frame is open the whole photo shows above the deck with the crop dashed on it. Drag a corner to size the crop, or the middle to move it. Pick free, original, 1:1, 4:5 or 9:16 for its shape. straighten levels the photo on the slider, and the crop zooms in so no black corner ever shows. rotate turns a quarter at a time; flip mirrors it. Leave frame and you see the crop. apply makes the frame a line; undo puts the frame back. Save still puts its post or story guide on top of it.',
+      'crop, straighten, rotate, flip, vertical and horizontal.',
+      'While frame is open the whole photo shows above the deck with the crop dashed on it. Drag a corner to size the crop, or the middle to move it. Pick free, original, 1:1, 4:5 or 9:16 for its shape. straighten levels the photo on the slider, and the crop zooms in so no black corner ever shows. rotate turns a quarter at a time, and the crop turns with the photo; flip mirrors it. vertical tips the picture forward or back (a building that leans away stands up straight); horizontal turns its left or right side towards you. Leave frame and you see the crop. apply makes the frame a line; undo puts the frame back. Save still puts its post or story guide on top of it.',
       'Layers, masks and strokes all stay where you put them on the photo; only the finished picture is framed.'
     ],
     [
@@ -200,11 +214,17 @@ window.HXA = window.HXA || {};
   // ── 2. the manual ───────────────────────────────────────────────
 
   function list() {
-    const ms = HXA.Compositor.measure();
+    let ms = 0;
+    try {
+      ms = HXA.Compositor.measure();
+    } catch {
+      /* the graphics chip is busy or gone: the guide opens without the number */
+    }
     return (
       `<h1 class="lit">the guide</h1>` +
       `<p class="off">what each part is, how to use it, and why it is there</p>` +
       `<nav>${PAGES.map((p, i) => `<button class="word page off" data-i="${i}">${p[0]}</button>`).join('')}` +
+      `<button class="word page off" data-i="changes">what changed</button>` +
       `<button class="word page off" data-i="notes">your notes</button></nav>` +
       `<p class="off small">HXA ${HXA.DB.version} · designed and directed by Nate, built by Claude` +
       (ms ? ` · one draw ${ms.toFixed(1)} ms` : '') +
@@ -225,44 +245,67 @@ window.HXA = window.HXA || {};
     );
   }
 
+  // ── 4. what changed ─────────────────────────────────────────────
+
+  function changes() {
+    return (
+      `<h1 class="lit">what changed</h1>` +
+      HXA.DB.patches
+        .map(
+          ([v, day, list]) =>
+            `<h2 class="lit">HXA ${v}</h2><p class="off small">${day}</p><ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>`
+        )
+        .join('') +
+      `<div class="row"><button class="word off" data-act="list">‹ pages</button></div>`
+    );
+  }
+
   function notes() {
+    const to = HXA.DB.tell;
     return (
       `<h1 class="lit">your notes</h1>` +
-      `<p>Anything that feels off, or anything you want. It stays on this phone until you copy it to me.</p>` +
+      `<p>Anything that feels off, or anything you want. It stays on this device until you ${to ? 'send it' : 'copy it'} to Nate, who makes HXA.</p>` +
       `<textarea id="notes" aria-label="Your notes"></textarea>` +
       `<div class="row"><button class="word off" data-act="list">‹ pages</button>` +
-      `<button class="word lit" id="copyNotes">copy notes</button></div>`
+      (to ? `<button class="word lit" id="sendNotes">send to Nate</button>` : '') +
+      `<button class="word ${to ? 'off' : 'lit'}" id="copyNotes">copy notes</button></div>`
     );
   }
 
   function show(where) {
     const g = document.getElementById('guide');
     at = where;
-    g.innerHTML = where === -1 ? list() : where === 'notes' ? notes() : page(where);
+    g.innerHTML = where === -1 ? list() : where === 'notes' ? notes() : where === 'changes' ? changes() : page(where);
     g.scrollTop = 0;
+    g.focus({ preventScroll: true });
     if (where === 'notes') wireNotes();
   }
 
   function open() {
     const g = document.getElementById('guide');
-    show(-1);
+    if (g.hidden) from = document.activeElement;
     g.hidden = false;
     if (!g.dataset.wired) {
       g.dataset.wired = '1';
       g.addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;
-        if (b.dataset.i !== undefined) show(b.dataset.i === 'notes' ? 'notes' : Number(b.dataset.i));
+        if (b.dataset.i !== undefined) show(/^\d+$/.test(b.dataset.i) ? Number(b.dataset.i) : b.dataset.i);
         else if (b.dataset.act === 'list') show(-1);
         else if (b.dataset.act === 'next') show(at + 1);
         else if (b.dataset.act === 'close') close();
         else if (b.id === 'copyNotes') copyNotes();
+        else if (b.id === 'sendNotes') sendNotes();
       });
     }
+    document.getElementById('stage').inert = true; // nothing behind the guide can be reached while it is open
+    show(-1);
   }
 
   function close() {
     document.getElementById('guide').hidden = true;
+    document.getElementById('stage').inert = false;
+    if (from && from.focus) from.focus({ preventScroll: true });
   }
 
   // ── 3. the notes spot ───────────────────────────────────────────
@@ -281,6 +324,14 @@ window.HXA = window.HXA || {};
         /* kept in the box */
       }
     });
+  }
+
+  // the notes as a mail, with the version in its subject; a mail link carries about two thousand characters safely
+  function sendNotes() {
+    const text = document.getElementById('notes').value,
+      body = text.length > 1700 ? text.slice(0, 1700) + '\n(cut here: copy the rest)' : text;
+    location.href =
+      'mailto:' + HXA.DB.tell + '?subject=' + encodeURIComponent('HXA ' + HXA.DB.version + ': notes') + '&body=' + encodeURIComponent(body);
   }
 
   async function copyNotes() {

@@ -17,12 +17,18 @@ window.HXA = window.HXA || {};
 
   // ── 1. the layout ───────────────────────────────────────────────
 
+  // the page's own width (α0.5.1). window.innerWidth also counts what the stage itself sticks out: after a turn sideways
+  // and back the wide stage kept the window wide, and everything stayed twice too big
+  const width = () => document.documentElement.clientWidth || window.innerWidth;
+
   function layout() {
-    const s = window.innerWidth / DB.stage.width;
+    const W = width(),
+      s = W / DB.stage.width,
+      tall = (window.innerHeight * W) / window.innerWidth; // the window's height at that same width
     const probe = document.getElementById('probe').getBoundingClientRect();
-    const H = window.innerHeight / s;
+    const H = tall / s;
     const safeTop = probe.top / s,
-      safeBottom = (window.innerHeight - probe.bottom) / s;
+      safeBottom = Math.max(0, (tall - probe.bottom) / s);
     L.s = s;
     L.H = H;
     L.xC = 201;
@@ -54,7 +60,7 @@ window.HXA = window.HXA || {};
       w = ah * ar;
     }
     // a photo that fills the height stands on its bottom edge; a wider one (a landscape, a 16:9, a wide crop) sits in
-    // the middle of the room, so the deck no longer covers most of it (his phone, 5 Dec 2026: "widescreen pics clip")
+    // the middle of the room, so the deck no longer covers most of it (5 Dec 2026)
     const y = h < ah - 1 ? L.plateTop + (ah - h) / 2 : L.plateBottom - h;
     L.plate = { x: (DB.stage.width - w) / 2, y, w, h };
   }
@@ -119,13 +125,85 @@ window.HXA = window.HXA || {};
     const T = L.deckTop,
       D = L.deckBottom,
       d = el('defs', {}, svg),
-      g = el('linearGradient', { id: 'shadeFill', x1: 0, y1: 0, x2: 0, y2: 1 }, d);
-    el('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': 0.38 }, g);
-    el('stop', { offset: 0.18, 'stop-color': '#000', 'stop-opacity': 0.62 }, g);
-    el('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0.74 }, g);
+      g = el('linearGradient', { id: 'shadeFill', x1: 0, y1: 0, x2: 0, y2: 1 }, d),
+      k = glass.bright; // how much more than on a dark photo (0..1)
+    [
+      [0, 0.38, 0.72],
+      [0.18, 0.62, 0.79],
+      [1, 0.74, 0.82]
+    ].forEach(([at, dark, light]) => el('stop', { offset: at, 'stop-color': '#000', 'stop-opacity': dark + (light - dark) * k }, g));
     const l = edgeX(-1, T),
       r = edgeX(1, T);
     el('path', { d: `M${l} ${T}L${r} ${T}L${edgeX(1, D)} ${D}L${edgeX(-1, D)} ${D}Z`, fill: 'url(#shadeFill)' }, svg);
+  }
+
+  // α0.5.1: the glass answers the photo behind it. On a dark photo it is what it was; on a bright one it is smokier and
+  // the unlit words are lifted, so a hint reads at 4.5 to 1 on a white wall too (it was 2 to 1)
+  const glass = { bright: 0, off: '' };
+  let look = null,
+    lookedAt = 0,
+    lookTimer = 0;
+
+  // after a draw: look at the part of the picture under the deck, four times a second at most
+  function pictureDrawn() {
+    if (P.state.mode === 'closed' || lookTimer) return;
+    lookTimer = setTimeout(
+      () => {
+        lookTimer = 0;
+        lookedAt = performance.now();
+        readGlass();
+      },
+      Math.max(0, 250 - (performance.now() - lookedAt))
+    );
+  }
+
+  function readGlass() {
+    if (P.state.mode === 'closed' || !P.state.plates.length || !L.plate) return;
+    const lum = brightUnder(),
+      bright = Math.max(0, Math.min(1, Math.round((lum - 0.03) * 20) / 6)), // from a dim grey (0.03) up to a light one (0.33)
+      off = offOver(lum, bright);
+    if (bright === glass.bright && off === glass.off) return;
+    Object.assign(glass, { bright, off });
+    document.getElementById('beam').style.setProperty('--off', off);
+    const shade = document.getElementById('deckShade');
+    shade.innerHTML = '';
+    drawShade(shade);
+  }
+
+  // the light (0..1) of the bright parts of the picture behind the deck: its brightest tenth, averaged
+  function brightUnder() {
+    const c = document.getElementById('plate'),
+      p = L.plate,
+      k = c.height / p.h,
+      y0 = Math.max(0, L.deckTop - p.y),
+      h = p.h - y0;
+    if (h < 1) return 0;
+    if (!look) {
+      look = document.createElement('canvas');
+      look.width = 32;
+      look.height = 24;
+      look.g = look.getContext('2d', { willReadFrequently: true });
+    }
+    look.g.drawImage(c, 0, y0 * k, c.width, h * k, 0, 0, 32, 24);
+    const d = look.g.getImageData(0, 0, 32, 24).data,
+      all = [];
+    for (let i = 0; i < d.length; i += 4) all.push(0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]));
+    all.sort((a, b) => b - a);
+    return all.slice(0, 77).reduce((t, v) => t + v, 0) / 77;
+  }
+
+  const lin = v => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+
+  // the unlit lamps' colour over that light, seen through the glass at its thinnest place with words on it
+  function offOver(lum, bright) {
+    const c = (P.state.colour || HXA.Plates.lamps(DB.beamCool)).off,
+      through = 1 - (0.5 + (0.76 - 0.5) * bright),
+      grey = Math.pow(lum, 1 / 2.2) * through, // the glass lets that share of the screen's own value through
+      field = Math.pow(grey, 2.2);
+    return 'rgb(' + HXA.Plates.liftToContrast(c, 4.8, field).join(',') + ')';
   }
 
   function defs(svg) {
@@ -226,5 +304,5 @@ window.HXA = window.HXA || {};
     );
   }
 
-  HXA.Light = { L, layout, setDeck, plateRect, edgeX, applyColour, drawLight, xGlyph };
+  HXA.Light = { L, width, pictureDrawn, layout, setDeck, plateRect, edgeX, applyColour, drawLight, xGlyph };
 })();

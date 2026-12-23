@@ -1,8 +1,56 @@
 # HXA · changelog
 
+## α0.5.1 · 23 Dec 2026 · your work stays
+
+**Asked:** the 20 findings of the health check of 22 December, before retouch (α0.6) starts. Rulings: reports go to a new email just for the apps (the button is ready, `tell` in js/db.js; it shows once the address is in); the diagonal split compare is retired, hold to compare stays; the licence is all rights reserved; chat lines leave the public repo.
+
+**Done:**
+- **The bench survives.** A reload, a killed app, a locked phone: the photos (as the files they came as), every step, the undone ones too, the layers' settings, and what was being tried come back (js/keep.js, IndexedDB; the last moment before the page goes also in localStorage). Each tab has its own bench. No room, or a browser that keeps nothing: said above the deck, with the way out. A kept photo that cannot be read is set aside, never written over. Start over takes the photo off the device.
+- **Dodge & burn keeps the path of each stroke**, not two whole pictures: a step went from 12 MB to a few kilobytes. The strokes of the last sixteen painted steps stay on the graphics chip (1.5 MB each), never more.
+- **An apply runs alone** on the picture kept under it; before, every step under it ran again each time. The strips of effects and looks work the list out once, not once a pick.
+- **Turning the phone** sideways and back leaves everything the size it was.
+- **Words over a bright photo** read at 4.5 to 1 or more: the glass answers the photo behind it and the unlit letters are lifted with it. On a dark photo nothing changed.
+- **The keyboard** reaches the dials and sliders (arrows; Shift for ten), holds (Shift and Enter), hold to compare (Space), Escape steps back; the place is kept when the rows are rebuilt. A screen reader hears the value as shown. The guide takes the keyboard while it is open.
+- **rotate** turns the crop with the photo; a chosen shape stays that shape.
+- **Save** shows the real size before the tap, and throws away a file made for an older picture (every change counts now, not only the frame's).
+- **Loading:** each file on its own; the ones that cannot be opened are named, the others land; the message has its own place and leaves by itself. A see-through picture at the bottom says that its empty places are black.
+- **Yours:** says so when a look could not be kept; two tabs add to each other's list; a damaged look is skipped; with nothing done there is nothing to save.
+- **reset all** takes the painted light away too. Everything rubbed out counts as nothing waiting.
+- **A browser without WebGL2** says so (the message was cut off on a black screen, in a retired word). **A computer** is told to make the window tall and narrow.
+- **The first screen** says that photos never leave the device. **The guide:** new pages for zoom, where the photo is kept, and what changed; mask, frame, save and dodge & burn brought up to the app.
+- The sixth layer's word is brought into view when it is chosen.
+
+**Words changed in the app:** the guide pages named above; the notes page ("stays on this device until you copy it to Nate, who makes HXA"); save's hint on original ("the whole picture, as you framed it") and on a photo over the limit; "nothing to save yet"; "yours 1 · not kept, no room"; every loading and storage message; the two messages for a browser without WebGL2 and a wide window.
+
+**Checked:** `tools/functions.md`: 240 lines pass, four need his hands. 98 pictures made by the same steps on α0.5 and on this build are the same, pixel for pixel. A cold reviewer read every changed line: 7 bugs, 8 risks and 9 small ones, fixed before the ship (the worst: a browser that refuses storage left the X dead; a 4:5 or 9:16 crop shrank when turned and never grew back; four painted steps made the picks slow). A bench that closes HXA twice in a row while opening is set aside, so a photo too heavy for the phone cannot lock him out.
+
+**Web guides checked:** dialog and accessibility (the guide's focus and what lies behind it). None found for full storage, IndexedDB or turning the phone.
+
+**Not touched:** every effect, blend, look and adjust number: the same steps give the same picture as α0.5.
+
+**Still open:** opening with no network (a helper file, NEXT); undo does not cover layers; the mask's and the effects' centres move by finger only.
+
+**Records:** brought up from α0.4.1 in this build, with the entry for α0.5 below. The health check's scripts live in `tools/scripts/`.
+
+## α0.5 · 22 Dec 2026 · one history
+
+**Asked:** undo and redo; apply for adjust, group by group; looks on top of everything, never wiping effects, with a none; no limit on layers and effects; hiding the deck keeps what is being tried; zoom and perspective; save asks when something is still being tried; a dragged centre that ends under the deck can be picked up again.
+
+**Done:**
+- **History:** every apply is a line, in his order; undo and redo walk it, with how many are left on each word. The applied lines are worked out once and kept.
+- **adjust** is applied per group; changes wait while he moves between groups; leaving adjust drops them.
+- **Looks** lie on top of the list; the newest one counts; none takes it off. Yours keep the history's steps.
+- **An effect tried again** starts with the settings it was last applied with. A mask on an effect is made while trying it and goes into its line.
+- **Zoom** to 800 % with two fingers, a readout, a double tap for the whole picture. **Perspective:** vertical and horizontal, the crop fitted so no empty corner shows.
+- **Save asks:** apply and save, save without, stay.
+- **Centres under the deck** can be grabbed through it; the deck fades while a centre or an oval is dragged.
+- **No cap** on layers or effects.
+
+**Retired:** earlier / later / hide on an applied effect (the order is the history's).
+
 ## α0.4.1 · 7 Dec 2026 · the home moves
 
-**Asked:** "a round of app icons ... and a landing page like we have for hxa ... make them animate. It doesn't have to be big nor long ... just smth for idle homescreen ... HXA x serves both as home screen and start." Storyboard approved (board 2); idle: a quiet loop on the homes only.
+**Asked:** app icons and homes for the apps, moving, neither big nor long, for the idle home screen; HXA's X serves as home screen and as start. Storyboard approved (board 2); idle: a quiet loop on the homes only.
 
 **Done:**
 - **The home arrives:** the lamp strikes, the cone falls and the pool spreads, the hologram projects up from the pool slice by slice with red and cyan closing into register, then H and A flick on.
@@ -15,7 +63,7 @@
 
 ## α0.4 · 5 Dec 2026 · eight effects, H · X · A everywhere, the hologram that shines
 
-**Asked:** the rest of the effects (halation, grain, light leak, bokeh, vignette, mono, directional light, seeded glitch). Card: bokeh keeps the oval mask sharp; glitch = sliced shifted bands + colour tears + scanlines with a reroll; light as rays through the bright parts from a point you drag. Boards approved. Then, from his phone: "we didn't address the rest of the Xs. The landing page and icon (also X is not centered)"; "X is white, doesn't read like a hologram"; "up the vibrancy a bit and some shine, it's a hologram bestieee, we want the bling bling".
+**Asked:** the rest of the effects (halation, grain, light leak, bokeh, vignette, mono, directional light, seeded glitch). Card: bokeh keeps the oval mask sharp; glitch = sliced shifted bands + colour tears + scanlines with a reroll; light as rays through the bright parts from a point you drag. Boards approved. Then, from his phone: the landing page and the icon still stood without the H and A, and the X was off centre; a white X does not read as a hologram; more vibrancy and shine.
 
 **Done:**
 - Eight new effects on the picks strip (15 in all), each tried first like the rest: **halation** (red glow round bright edges), **grain** (soft, strongest in the middle tones, grey or colour), **light leak** (drawn by the app: colour, edge, spread, strength), **bokeh** (lens blur with round light discs; opens with its oval mask on and inverted so the oval stays sharp), **vignette** (darker or lighter edges round a centre you drag), **mono** (black and white with amount, contrast, a tint and its tone), **light rays** (from a point you drag, through whatever is bright, starting on your photo's own light), **glitch** (bands, shift, tears, scanlines, and reroll for a new random one; the roll is kept, so the save is what you saw).
@@ -28,7 +76,7 @@
 
 ## α0.3 · 5 Dec 2026 · adjust, dodge & burn, looks, H · X · A
 
-**Asked:** the α0.3 drop (adjust: light, colour with grading, detail, frame/crop; dodge & burn; looks). Card answers: dodge & burn inside adjust; a look holds everything (adjust + effects), built-in plus his own; frame/crop in adjust with save's guide on top. Curves: "I never used that tbh", so left out (Claude's call). Boards approved, all four. Then: "small faint H and A next to X, don't want no beef with X", as capital H, the X, capital A.
+**Asked:** the α0.3 drop (adjust: light, colour with grading, detail, frame/crop; dodge & burn; looks). Card answers: dodge & burn inside adjust; a look holds everything (adjust + effects), built-in plus his own; frame/crop in adjust with save's guide on top. Curves left out (he has never used them). Boards approved, all four. Then: a small faint capital H and A either side of the X.
 
 **Done:**
 - **adjust** opens on a row of light · colour · detail · frame. Every slider is live, no apply. A dot on the dial marks what you changed. reset · hold to compare · reset all (asks once more).
@@ -46,7 +94,7 @@
 
 ## α0.2c · 5 Dec 2026 · try, then apply
 
-**Asked:** the mask was unclear ("I see the circle and black and adjusting but I'm not sure where that goes"; "there's no apply button so I'm not sure if it's on"); "apply could also transfer to effects, because maybe I just wanna test out without applying". Ruled: leaving without apply throws the trial away, like PicsArt.
+**Asked:** the mask was unclear: where it goes, and whether it is on, with no apply button to say so. Apply for effects too, to test without keeping. Ruled: leaving without apply throws the trial away, like PicsArt.
 
 **Done:**
 - Effects: tapping a pick tries it on your picture (dashed frame, no number), every slider live. apply keeps it (solid frame, its number); cancel puts the picture back exactly; tapping another pick swaps the trial; leaving the effects throws it away.
@@ -55,7 +103,7 @@
 
 ## α0.2b · 5 Dec 2026 · picks, glass, his split, the home scene
 
-**Asked:** "options blend with the background"; effects "packaged as picks ... select which one you want in a strip" (his PicsArt screenshot as the idea, not the look); a little fade when the deck pops up; THEE rgb split (his 3 Dec 2022 portrait); the home screen and icon as a spotlight from above onto a static hologram with a glitch over it, magenta-red meeting blue meeting teal. All approved on the sheets ("Love it!").
+**Asked:** the options blended with the background; the effects as picks in a strip (his PicsArt screenshot as the idea, not the look); a little fade when the deck pops up; THEE rgb split (his 3 Dec 2022 portrait); the home screen and icon as a spotlight from above onto a static hologram with a glitch over it, magenta-red meeting blue meeting teal. All approved on the sheets.
 
 **Done:**
 - Effects open on the picks: a strip of small previews of your own picture with each effect. Tap one to add it; the ones in your stack are lit and numbered in the order the light passes through them; the one you work on carries the bright frame. Hold a lit pick for earlier / later. The old picker dial is gone.
@@ -66,7 +114,7 @@
 
 ## α0.2a · 4 Dec 2026 · the photo takes the screen
 
-**Asked:** "the ui is still half a screen"; his PicsArt mock-up: the tools as a wide, shallow hologram over the bottom of the full-size photo, everything inside the triangle, retractable; "pitch black so I can see it against a black background".
+**Asked:** the tools took half the screen; his PicsArt mock-up: the tools as a wide, shallow hologram over the bottom of the full-size photo, everything inside the triangle, retractable; the photo against pitch black.
 
 **Done:**
 - The photo takes the screen: as big as it fits between the top bar and the X row (about 76 % of the screen on a 9:16 photo, was about 44 %).
@@ -79,7 +127,7 @@
 
 ## α0.2 · 4 Dec 2026 · effects, and a bench that says what everything is
 
-**Asked:** after α0.1 on his phone: "ui is very unclear as to what is what", no effects, "I don't know what plates mean". Then: build the whole app, standard names (no renaming), lights and depth, friendly for vision and understanding; the user manual as agreed on 28 Nov.
+**Asked:** after α0.1 on his phone: it was unclear what is what, there were no effects, and nobody working with photos calls a layer a plate. Then: build the whole app, standard names (no renaming), lights and depth, friendly for vision and understanding; the user manual as agreed on 28 Nov.
 
 **Done:**
 - The four sections stay around the X as lit lamps: adjust, layers, effects, looks (layers left of the X, effects right, as ruled). guide sits at the top between back and save.

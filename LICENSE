@@ -1,0 +1,13 @@
+HoloXentiA (HXA)
+Copyright (c) 2026 Nenad "Nate" Trubarac. All rights reserved.
+
+You are welcome to open this app, use it, and read how it is made.
+
+No permission is given to copy, change, publish, distribute, sell or reuse any part of it (the code, the look, the
+words, the name, the mark or the icons), in whole or in part, without written permission from Nate.
+
+Provided as it is, with no warranty of any kind.
+
+Two parts are other people's work and keep their own licences:
+- fonts/doto-900.woff2: Doto, SIL Open Font License 1.1 (fonts/OFL-Doto.txt)
+- js/vendor/jpeg-encoder.js: the JPEG encoder, BSD licence (in the file's own header)

@@ -235,6 +235,7 @@ void main() {
     if (sw === w && sh === h && HXA.Frame.isIdentity() && !whole && view[2] === 1) copyOut(out, null, w, h, false);
     else frameOut(out, null, w, h, whole, view);
     HXA.Compositor.lastMs = performance.now() - t0;
+    HXA.Light.pictureDrawn();
   }
 
   // the zoom the picture is worked out at: the next step up from the view's zoom, so a pinch re-works it only when it
@@ -260,20 +261,23 @@ void main() {
     return t[5];
   }
 
-  // the picks: your layers with one effect each, small, as pictures the effects strip can show;
-  // made when the effects open, never while a slider moves
-  function previews(effects, w, h) {
+  // small pictures for a strip: your picture as the list has it, with each of these runs of steps on top. The list is
+  // worked out once and copied for each (α0.5.1: it ran again for every pick, and painted its strokes again each time)
+  function strip(runs, w, h) {
     if (!P.state.plates.length) return [];
     const gl = ctx.gl,
-      a = HXA.GL.target(ctx, w, h),
-      b = HXA.GL.target(ctx, w, h),
-      out = [];
+      made = [],
+      out = [],
+      make = () => made[made.push(HXA.GL.target(ctx, w, h)) - 1];
     try {
-      for (const e of effects) {
-        const [layers, spare] = stackInto(a, b);
-        // your picture as the list has it, with this effect on top (α0.5)
-        const [res] = HXA.History.run(ctx, HXA.History.doneSteps().concat([{ kind: 'effect', e }]), layers, spare);
-        const px = new Uint8ClampedArray(w * h * 4);
+      const [layers, spare] = stackInto(make(), make()),
+        [under] = HXA.History.run(ctx, HXA.History.doneSteps(), layers, spare),
+        a = make(),
+        b = make();
+      for (const steps of runs) {
+        copyInto(under, a);
+        const [res] = HXA.History.run(ctx, steps, a, b),
+          px = new Uint8ClampedArray(w * h * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
         flipRows(px, w, h);
@@ -281,39 +285,27 @@ void main() {
       }
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      HXA.GL.free(ctx, a);
-      HXA.GL.free(ctx, b);
+      made.forEach(t => HXA.GL.free(ctx, t));
     }
     request();
     return out;
   }
 
-  // the looks: your layers with each recipe (adjust, then its effects), small; recipes are { adj, effects }
-  function lookPreviews(recipes, w, h) {
-    if (!P.state.plates.length) return [];
-    const gl = ctx.gl,
-      a = HXA.GL.target(ctx, w, h),
-      b = HXA.GL.target(ctx, w, h),
-      out = [];
-    try {
-      for (const r of recipes) {
-        const [layers, spare] = stackInto(a, b);
-        const steps = r ? HXA.History.ofRecipe(r, true) : []; // null: no look (the 'none' at the front)
-        const [res] = HXA.History.run(ctx, HXA.History.doneSteps().concat(steps), layers, spare);
-        const px = new Uint8ClampedArray(w * h * 4);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
-        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        flipRows(px, w, h);
-        out.push(new ImageData(px, w, h));
-      }
-    } finally {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      HXA.GL.free(ctx, a);
-      HXA.GL.free(ctx, b);
-    }
-    request();
-    return out;
-  }
+  // the picks: one effect each; made when the effects open, never while a slider moves
+  const previews = (effects, w, h) =>
+    strip(
+      effects.map(e => [{ kind: 'effect', e }]),
+      w,
+      h
+    );
+
+  // the looks: each recipe (adjust, then its effects, or yours' own steps); null is no look (the 'none' at the front)
+  const lookPreviews = (recipes, w, h) =>
+    strip(
+      recipes.map(r => (r ? HXA.History.ofRecipe(r, true) : [])),
+      w,
+      h
+    );
 
   // ── 4. the full-size stack for saving ───────────────────────────
 

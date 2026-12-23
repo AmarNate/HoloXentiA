@@ -102,14 +102,11 @@ window.HXA = window.HXA || {};
     straighten: ['straighten', 'level it; the crop zooms in to fill'],
     vertical: ['vertical', 'tips the picture forward or back'],
     horizontal: ['horizontal', 'turns the picture left or right'],
-    zoomView: ['zoom', 'tap to see the whole picture again'], // not 'zoom': that is the zoom blur's id
     rotate: ['rotate', 'a quarter turn at a time'],
     flip: ['flip', 'mirror it left to right'],
     free: ['free', 'any shape you drag'],
     // looks
     'look.none': ['none', 'no look on top: your picture as you made it'],
-    undo: ['undo', 'take back the last line of your history'],
-    redo: ['redo', 'bring back a line you took back'],
     'look.neon': ['neon', 'cold shadows, magenta light, a glow'],
     'look.film': ['film', 'faded, warm, a little less colour'],
     'look.silver': ['silver', 'almost no colour, cold and crisp'],

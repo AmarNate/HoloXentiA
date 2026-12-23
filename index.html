@@ -26,6 +26,7 @@
         <p class="lit">tap the X</p>
         <p class="off">to load a photo</p>
         <p class="off small">pick one photo, or the photo and its layers together</p>
+        <p class="off small">your photos never leave this device</p>
       </div>
       <canvas id="plate" aria-label="The photo"></canvas>
       <svg id="deckShade" aria-hidden="true"></svg>
@@ -45,10 +46,10 @@
       <span id="markA" class="mark off" aria-hidden="true">A</span>
       <div id="busy" class="busy off" aria-live="polite"></div>
     </main>
-    <section id="guide" hidden></section>
+    <section id="guide" role="dialog" aria-modal="true" aria-label="The guide" tabindex="-1" hidden></section>
     <div id="turn" class="turn" hidden>
-      <p class="lit">turn the phone upright</p>
-      <p class="off">the bench is built for portrait</p>
+      <p id="turnWhat" class="lit">turn the phone upright</p>
+      <p id="turnWhy" class="off">the bench is built for portrait</p>
     </div>
     <input id="pick" type="file" accept="image/*" multiple hidden />
     <input id="add" type="file" accept="image/*" multiple hidden />
@@ -58,6 +59,7 @@
     <script src="js/gl.js"></script>
     <script src="js/fx.js"></script>
     <script src="js/plates.js"></script>
+    <script src="js/keep.js"></script>
     <script src="js/frame.js"></script>
     <script src="js/adjust.js"></script>
     <script src="js/history.js"></script>

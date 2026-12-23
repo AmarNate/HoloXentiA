@@ -61,7 +61,7 @@ One pattern in every section, learned once:
 
 ## The deck's glass and the picks
 
-- **Smoked glass** under the deck's light: 38 % black at its top edge, 62 % a fifth of the way down, 74 % at the X. The words read on any picture; the picture still shows through; pulled down, it is gone.
+- **Smoked glass** under the deck's light. Over a dark photo: 38 % black at its top edge, 62 % a fifth of the way down, 74 % at the X. Over a bright one it goes up to 72, 79 and 82 %, and the unlit letters are lifted with it, so every word keeps 4.5 to 1 on a white wall too (α0.5.1; it looks at the picture under the deck, at most four times a second). The picture still shows through; pulled down, the glass is gone.
 - **The picks** (effects): a strip of 50 x 50 previews of your own picture with each effect, the name in small lamps under each. Lit: in your stack, with its number (the order the light passes through). Bright frame: the one you are working on.
 
 ## Try, then apply
@@ -70,7 +70,7 @@ An effect from the picks and an opened mask are trials: on the picture straight 
 
 ## Adjust (α0.3)
 
-- **Live, no apply.** Apply is for effects (where you try things); adjust is the dials you turn while you look.
+- **Live while you turn it, kept by apply** (18 Dec 2026). apply sits at the end of the groups row, the one place every adjust layout shares, dim while the group in use has nothing waiting. It sets that group down as one line in the history and its sliders go back to rest. Changes wait while you move between groups; leaving adjust drops them.
 - **A row of groups** sits at the deck's top edge: light · colour · detail · frame. The deck grows by that row (40), as it grows by the picks strip in effects and looks.
 - **A dot** after an option's name on the dial means it is away from where it started.
 - **Both-ways options** (exposure, contrast…) slide from a tick in the middle; the fill runs from the tick to the knob.
@@ -79,6 +79,20 @@ An effect from the picks and an opened mask are trials: on the picture straight 
 - **The photo stands above the deck** while framing and while painting dodge & burn: every corner has to be under a finger. Everywhere else the deck still casts over the photo's bottom.
 - **The crop** is drawn as lines only, like the mask: dashed edges, a thirds grid in the beam's light, a lit corner at each corner. While framing the whole view shows (black only outside a levelled photo); leaving frame shows the crop.
 - **The brush** is a dashed ring the size of the stroke, only while the finger is down.
+
+## History (α0.5)
+
+- **undo and redo** sit either side of guide, each with how many lines it can walk; dim at nought.
+- **A line** is one apply. Order is his order. A look lies on top of the lines, the newest one counts; **none** leads the strip and takes it off.
+- **save asks** when something is still being tried: apply and save (lit), save without, stay.
+
+## Messages (α0.5.1)
+
+One place for every message: a dark pane with a thin line of the beam's light, just above the deck (above the words on the empty bench). It says what happened and, when work could be lost, the way out. It leaves by itself. Never over other words.
+
+## The keyboard (α0.5.1)
+
+Where it is shows as a thin line of the core light round the control; a finger never sees it. The dial and the slider are one stop each, turned by the arrows. Escape steps back like the word back, never as far as starting over.
 
 ## Looks (α0.3)
 
@@ -92,13 +106,13 @@ Before a photo: a spotlight from above (a hot point at its source, a focused con
 
 ## Names
 
-The standard editor names (layers, mask, blend names, zoom blur…), nothing invented. Every name and its hint lives in `js/terms.js`. The manual (guide) gives each part a page: what it is, how to use it, why it is here.
+The standard editor names (layers, mask, blend names, zoom blur…), nothing invented, messages included. Every name and its hint lives in `js/terms.js`. The manual (guide) gives each part a page: what it is, how to use it, why it is here.
 
 ## Touch
 
 - A control that looks touchable is touchable; anything not touchable is plain lamp text.
 - Hold (450 ms) is the second action: hold the X for the guide, hold a layer for up/down/rename, hold an effect for up/down.
-- Drag on the photo moves what is selected: a layer, the open mask, the zoom blur's centre, the save frame. Pinch sizes a layer.
+- Drag on the photo moves what is selected: a layer, the open mask, an effect's centre, the save frame. Two fingers zoom the view; on an upper layer they size the layer. Twice on the photo: the whole picture again.
 
 ## What each rule is checked by
 
@@ -106,7 +120,9 @@ The standard editor names (layers, mask, blend names, zoom blur…), nothing inv
 |---|---|
 | photo never dimmed | `tools/check.js`: photo pixels identical with the tools open and closed |
 | nothing covers the photo | `tools/check.js`: no control box intersects the photo |
-| off lamps read | `tools/colour_check.js`: 4.5:1 or more on all 40 kit photos |
+| off lamps read | `tools/colour_check.js` on black; `tools/scripts/found_check.py bright_photo` over a white, a grey and a coloured photo: 4.5:1 or more |
+| nothing is lost | `tools/scripts/keep_check.py` |
+| a message covers no word | `found_check.py failed_picture` |
 | every control works | `tools/check.js`: the function list, each result proven |
 | no word cut, hints inside the beam | `tools/check.js`: every section, every word whole, every hint inside the edges |
 | adjust and looks read whole | `tools/check.js`: every adjust and looks state, words whole, hints inside, every control inside the deck |

@@ -5,6 +5,7 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 **Designed and directed by Nate. Built by Claude. Nate wrote no code.**
 
 - Open it on the iPhone in Chrome, or add it to the home screen (Share → Add to Home Screen) to run it as an app.
+- Your photos never leave the device: there is no server. The bench comes back as you left it after a reload.
 - Tap guide at the top (or hold the X) for the manual: a page per part, and a spot for your notes.
 
 ## What HXA is (his words, carried here from memory on 5 Dec 2026)
@@ -19,6 +20,19 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 - **Phase 2 (next).** Single-clip "hero shot" video effects, no timeline: a paywall-free pre-grade station before cutting in Premiere / DaVinci Resolve. The GPU code stays texture-agnostic with a reserved time input so video slots in.
 - **Waiting ideas.** The "this kind of high" effect — the overlit, hazy, blinding look of his 29 Nov self-portrait edit (red/violet bokeh, bloom on the face, film border, a light line through the eye), how he sees when the want is running. The seeded glitch pinned to where the light falls on the face (colour following the lit half while the shadow half stays calm).
 
+## Checks
+
+From a fresh clone (Python with Playwright and Pillow, Node with Playwright, Chrome):
+
+```
+python3 tools/scripts/make_photos.py          # stand-in photos, made here; none of his are in the repo
+python3 tools/scripts/found_check.py          # everything the health check of 22 Dec found
+python3 tools/scripts/keep_check.py           # nothing lost: reload, full, refused, two tabs, unreadable
+python3 tools/scripts/behaviour_check.py      # history, trials, looks, zoom, perspective, the save question
+python3 tools/scripts/random_check.py 11 120  # random steps, undo to the start and redo to the end, every picture exact
+node tools/check.js index.html tools/out/plates tools/out/suite
+```
+
 ## The folder
 
 | File | What it is |
@@ -30,6 +44,8 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 | `js/gl.js` | the graphics chip: the layer shader, textures |
 | `js/fx.js` | the effects: one shader each, run on the finished layers |
 | `js/plates.js` | the layers and effects state, loading photos, the colour read from the photo |
+| `js/keep.js` | the bench kept on the device: written after every change, back after a reload |
+| `js/history.js` | the list of everything applied; undo, redo; the kept picture under what is being tried |
 | `js/frame.js` | the frame: rotate, flip, straighten, the crop kept inside the picture, the maps between screen and photo |
 | `js/adjust.js` | adjust: light and colour, grading, detail, dodge & burn strokes; runs after the layers, before the effects |
 | `js/compositor.js` | stacking the layers (blends, opacity, masks), then the effects; the full-size save |
@@ -42,7 +58,8 @@ Nate's own photo editor: a hologram bench, phone-first, built for him alone.
 | `js/app.js` | what happens when he presses something |
 | `js/vendor/jpeg-encoder.js` | saves photos bigger than the iPhone canvas limit (BSD licence) |
 | `fonts/` | Doto, the dot-light letters (open licence) |
-| `db.json` | the full locked record, with rulings and dates |
 | `DESIGN.md` | the rules of the look |
 | `CHANGELOG.md` | what changed in each build |
+| `NEXT.md` | what waits, and for what |
+| `LICENSE` | look, don't take |
 | `tools/` | the checks, the settled list, the function list |

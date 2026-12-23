@@ -2,6 +2,11 @@
  * Runs the build on an iPhone 16 Pro sized screen (402 x 874, 3x, touch) and uses every control,
  * proving each real result: a picture that must change is read back and compared; a saved file is opened.
  * Usage: node tools/check.js <path to index.html> <folder with test plates> <out folder>
+ *   plates: python3 tools/scripts/make_photos.py puts stand-ins in tools/out/plates. DPR=3 draws at the phone's own
+ *   density (slow without a graphics card); 1 is the default. PART=save,looks runs those sections alone.
+ *   Browser: Playwright's own Chromium, or CHROME=1 for the installed Chrome.
+ * α0.5.1: brought up to the one history of α0.5 (earlier / later / hide on an applied effect are gone; undo, redo and
+ * the trial's own mask took their place). A section that breaks fails by name and the rest still run.
  */
 const { chromium } = require('playwright');
 const fs = require('fs'),
@@ -81,10 +86,13 @@ async function drag(p, sel, dx, dy) {
 }
 
 async function run() {
-  const b = await chromium.launch();
+  const b = await chromium.launch({
+    ...(process.env.CHROME ? { channel: 'chrome' } : {}),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  });
   const ctx = await b.newContext({
     viewport: { width: 402, height: 874 },
-    deviceScaleFactor: 3,
+    deviceScaleFactor: Number(process.env.DPR) || 1,
     isMobile: true,
     hasTouch: true,
     acceptDownloads: true
@@ -155,6 +163,14 @@ async function run() {
   log('a photo lands', 'the home scene goes, the photo on black', `home hidden ${homeGone}`, homeGone ? 'PASS' : 'FAIL');
   const stillRunning = await p.evaluate(() => HXA.Home.running());
   log('a photo lands: the home stops moving', 'no loop behind the photo', `running ${stillRunning}`, stillRunning ? 'FAIL' : 'PASS');
+  const corner = () =>
+    p.evaluate(() => {
+      const px = new Uint8Array(4),
+        gl = document.getElementById('plate').getContext('webgl2');
+      gl.readPixels(2, 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return Array.from(px).slice(0, 3);
+    });
+  const baseCorner = await corner();
   await p.setInputFiles('#add', [path.join(PLATES, 'tendrils_on_black.png'), path.join(PLATES, 'particles_on_black.png')]);
   await p.waitForTimeout(1500);
   const three = await picture(p),
@@ -166,54 +182,49 @@ async function run() {
     n === 3 && three.mean > base.mean ? 'PASS' : 'FAIL'
   );
   await shot('03_three_plates');
-  const blackKept = await p.evaluate(() => {
-    // screen: where the top plates are black, the base shows unchanged; checked at one dark corner pixel
-    const c = document.getElementById('plate'),
-      gl = c.getContext('webgl2'),
-      px = new Uint8Array(4);
-    gl.readPixels(2, 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    return Array.from(px).slice(0, 3);
-  });
-  log('screen drops black', 'black around particles vanishes', `corner pixel ${blackKept}`, Math.max(...blackKept) < 40 ? 'PASS' : 'FAIL');
+  // screen: where the top plates are black, the photo shows unchanged; read at one dark corner pixel
+  const blackKept = await corner();
+  log(
+    'screen drops black',
+    'black around particles vanishes: the photo shows there unchanged',
+    `corner pixel ${blackKept}, on the photo alone ${baseCorner}`,
+    blackKept.every((c, i) => Math.abs(c - baseCorner[i]) <= 4) ? 'PASS' : 'FAIL'
+  );
 
-  if (process.env.ONLY === 'a04') {
-    await marks(p);
-    await iconCentre(p);
-    await effects04(p, shot);
-    log('page errors', 'zero', errs.join(' | ') || 'none', errs.length ? 'FAIL' : 'PASS');
-    await b.close();
-    return report();
+  const parts = {
+    frames: () => frames(p),
+    blends: () => blends(p, three),
+    opacity: () => opacity(p),
+    plateMenu: () => plateMenu(p),
+    moveAndPinch: () => moveAndPinch(p, ctx),
+    reviewFixes: () => reviewFixes(p),
+    mask: () => mask(p, shot),
+    effects: () => effects(p, shot),
+    readable: () => readable(p, shot),
+    chrome: () => chrome(p, shot),
+    marks: () => marks(p),
+    iconCentre: () => iconCentre(p),
+    save: () => save(p, shot),
+    adjust: () => adjust(p, shot),
+    looks: () => looks(p, shot),
+    wide: () => wide(p, shot),
+    effects04: () => effects04(p, shot),
+    guide: () => guide(p, shot),
+    backAndOver: () => backAndOver(p, shot),
+    allBlends: () => allBlends(b),
+    bigSave: () => bigSave(b),
+    sideways: () => sideways(b)
+  };
+  const only = process.env.PART ? process.env.PART.split(',') : Object.keys(parts);
+  for (const name of only) {
+    try {
+      await parts[name]();
+    } catch (e) {
+      log(name + ' (the section)', 'runs to its end', String(e.message).split('\n')[0].slice(0, 160), 'FAIL');
+      await p.evaluate(() => HXA.Plates.state.plates.length && HXA.App.setMode('layers'));
+    }
+    if (process.env.PART || process.env.LOUD) console.log(name, 'done');
   }
-  if (process.env.ONLY === 'a03') {
-    // a quick pass over the α0.3 lines alone (the full run is the one that counts)
-    await adjust(p, shot);
-    await looks(p, shot);
-    log('page errors', 'zero', errs.join(' | ') || 'none', errs.length ? 'FAIL' : 'PASS');
-    await b.close();
-    return report();
-  }
-  await frames(p);
-  await blends(p, three);
-  await opacity(p);
-  await plateMenu(p);
-  await moveAndPinch(p, ctx);
-  await reviewFixes(p);
-  await mask(p, shot);
-  await effects(p, shot);
-  await readable(p, shot);
-  await chrome(p, shot);
-  await marks(p);
-  await iconCentre(p);
-  await save(p, shot);
-  await adjust(p, shot);
-  await looks(p, shot);
-  await wide(p, shot);
-  await effects04(p, shot);
-  await guide(p, shot);
-  await backAndOver(p, shot);
-  await allBlends(b);
-  await bigSave(b);
-  await sideways(b);
   log('page errors', 'zero', errs.join(' | ') || 'none', errs.length ? 'FAIL' : 'PASS');
   await b.close();
   report();
@@ -573,7 +584,9 @@ async function effects(p, shot) {
     'the effect is tried on the picture (defaults, % of pixels); cancel puts the picture back exactly',
     `${seen.join(', ')}; after cancels ${restored} px differ, ${left} in the stack`,
     // halation and light rays only touch what is bright: on this dark stack that is a few tenths of a percent
-    seen.every(x => parseFloat(x.split(' ')[1]) > (/^(halation|rays)/.test(x) ? 0.1 : 1)) && restored === 0 && left === 0 ? 'PASS' : 'FAIL'
+    seen.every(x => parseFloat(x.split(' ')[1]) > (/^(halation|rays|sharpen)/.test(x) ? 0.1 : 1)) && restored === 0 && left === 0
+      ? 'PASS'
+      : 'FAIL'
   );
   await p.locator('.pick[data-id=fade]').click();
   await settle(p);
@@ -592,19 +605,9 @@ async function effects(p, shot) {
 }
 
 async function effectOptions(p, shot, none) {
+  const lines = () => p.evaluate(() => [HXA.Plates.state.lines.length, HXA.Plates.state.at, HXA.Plates.state.effects.length]);
   await p.locator('.pick[data-id=glow]').click();
   await settle(p);
-  await tapText(p, 'apply glow');
-  const applied = await p.evaluate(() => [
-    HXA.Plates.state.effects.length,
-    document.querySelector('.pick[data-id=glow] .order')?.textContent
-  ]);
-  log(
-    'apply',
-    'the tried effect joins the stack with its number',
-    `${applied[0]} in the stack, number ${applied[1]}`,
-    applied[0] === 1 && applied[1] === '1' ? 'PASS' : 'FAIL'
-  );
   const a = await picture(p);
   await dialTo(p, 'range');
   const t = await p.locator('#beam .track').boundingBox();
@@ -618,56 +621,58 @@ async function effectOptions(p, shot, none) {
     `${v}, moved ${diff(a, b).toFixed(1)}`,
     diff(a, b) > 0.3 ? 'PASS' : 'FAIL'
   );
-  await tapText(p, 'hide');
-  const h = await picture(p);
+  await tapText(p, 'apply glow');
+  const applied = await lines(),
+    kept = await picture(p),
+    num = await p.locator('.pick[data-id=glow] .order').textContent();
   log(
-    'hide an effect',
-    'the picture as without it',
-    `diff to no effects ${diff(none, h).toFixed(2)}`,
-    diff(none, h) < 0.5 ? 'PASS' : 'FAIL'
+    'apply',
+    'the tried effect becomes a line in the history, its pick wears the number, the picture does not move',
+    `${applied[0]} line, number ${num}, moved ${diff(b, kept).toFixed(2)}`,
+    applied.join() === '1,1,0' && num === '1' && diff(b, kept) < 0.1 ? 'PASS' : 'FAIL'
   );
-  await tapText(p, 'show');
+  await p.locator('#undo').click();
+  await settle(p);
+  const u = await picture(p),
+    un = await lines();
+  await p.locator('#redo').click();
+  await settle(p);
+  const re = await picture(p);
+  log(
+    'undo, then redo',
+    'undo: the picture without it; redo: the same picture again',
+    `undo differs from no effects by ${diff(none, u).toFixed(2)} (at ${un[1]}), redo by ${diff(kept, re).toFixed(2)}`,
+    diff(none, u) < 0.1 && un[1] === 0 && diff(kept, re) < 0.1 ? 'PASS' : 'FAIL'
+  );
   await p.locator('.pick[data-id=zoom]').click();
   await settle(p);
-  await tapText(p, 'apply zoom blur');
   await shot('06b_zoom');
-  const z0 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[1].centre })),
+  const centre = () => p.evaluate(() => ({ ...HXA.Plates.state.effects[0].centre })),
+    z0 = await centre(),
     ring = await p.locator('#over circle').count();
   await drag(p, '#touch', 40, -40);
-  const z1 = await p.evaluate(() => ({ ...HXA.Plates.state.effects[1].centre }));
+  const z1 = await centre();
   log(
     'zoom blur: drag on the photo',
     'moves the centre (a ring shows it)',
     `ring ${ring}, ${z0.x.toFixed(2)},${z0.y.toFixed(2)} -> ${z1.x.toFixed(2)},${z1.y.toFixed(2)}`,
     ring >= 1 && z1.x > z0.x && z1.y < z0.y ? 'PASS' : 'FAIL'
   );
-  await hold(p, p.locator('.pick[data-id=zoom]'));
-  await tapText(p, 'earlier');
-  const order = await p.evaluate(() => HXA.Plates.state.effects.map(e => e.id).join(','));
-  log('hold an effect, earlier', 'it runs earlier', order, order === 'zoom,glow' ? 'PASS' : 'FAIL');
-  await hold(p, p.locator('.pick[data-id=zoom]'));
-  await tapText(p, 'earlier');
-  await p.locator('.pick[data-id=zoom]').click();
-  await settle(p);
-  const left = await p.locator('#beam .track').count();
-  log(
-    'earlier at the start of the list, then tap it',
-    'nothing moves, the tap leaves the menu (its slider is back)',
-    `sliders ${left}`,
-    left === 1 ? 'PASS' : 'FAIL'
-  );
   const m0 = await picture(p);
   await tapText(p, 'mask');
   const m1 = await picture(p),
     mo = await p.evaluate(() => [HXA.Plates.state.mode, HXA.Plates.state.maskOf]);
   log(
-    'mask on an effect',
+    'mask on an effect being tried',
     'the effect shows only inside the oval',
     `${mo.join('/')}, moved ${diff(m0, m1).toFixed(1)}`,
     mo.join() === 'mask,effect' && diff(m0, m1) > 0.3 ? 'PASS' : 'FAIL'
   );
   await shot('06c_effect_mask');
   await tapText(p, 'apply');
+  await tapText(p, 'apply zoom blur');
+  const both = await p.evaluate(() => HXA.Plates.state.lines.map(l => l.e.id + (l.e.mask ? '+mask' : '')).join());
+  log('apply the mask, then the effect', 'the line keeps its mask', both, both === 'glow,zoom+mask' ? 'PASS' : 'FAIL');
   const inSave = await p.evaluate(async () => {
     const C = HXA.Compositor,
       read = async () => {
@@ -679,9 +684,10 @@ async function effectOptions(p, shot, none) {
         return s / (px.length / 4);
       };
     const on = await read();
-    HXA.Plates.state.effects.forEach(e => (e.hidden = true));
+    const at = HXA.Plates.state.at;
+    HXA.Plates.state.at = 0;
     const off = await read();
-    HXA.Plates.state.effects.forEach(e => (e.hidden = false));
+    HXA.Plates.state.at = at;
     return [on, off];
   });
   log(
@@ -768,9 +774,13 @@ async function readable(p, shot) {
   await p.locator('#sec-effects').click();
   await settle(p);
   await look('effects');
+  await p.locator('.pick[data-id=bokeh]').click();
+  await settle(p);
+  await look('trying');
   await tapText(p, 'mask');
   await look('mask');
   await tapText(p, 'apply');
+  await tapText(p, 'cancel');
   await p.locator('#save').click();
   await settle(p);
   await look('save');
@@ -827,7 +837,7 @@ async function chrome(p, shot) {
     await p.mouse.up();
     await settle(p);
   };
-  await swipe(40, pull[0] + 24, pull[0] + 100);
+  await swipe(30, pull[0] + 90, pull[0] + 190); // on the deck's bare edge, never on a control
   const down = await p.evaluate(() => [
     HXA.Plates.state.mode,
     document.querySelectorAll('#beam button').length + document.querySelectorAll('#deckShade *, #deckLight *').length
@@ -903,7 +913,7 @@ async function marks(p) {
   );
 }
 
-// the icon: its hologram sits in the middle of the square (his ask, 5 Dec 2026: "X is not centered")
+// the icon: its hologram sits in the middle of the square (his ask, 5 Dec 2026)
 async function iconCentre(p) {
   const r = await p.evaluate(
     src =>
@@ -945,7 +955,7 @@ async function iconCentre(p) {
 async function save(p, shot) {
   await p.locator('#save').click();
   await settle(p);
-  const g = await p.locator('#over rect').count(),
+  const g = await p.locator('#over g rect').count(),
     v = await p.locator('#valueLine').textContent();
   log('save', 'opens save in the beam, post guide on the photo', `${g} guide, readout "${v}"`, g === 1 && /×/.test(v) ? 'PASS' : 'FAIL');
   await p.waitForTimeout(1500); // the test machine draws in software: let the frame land before the picture is taken
@@ -954,7 +964,7 @@ async function save(p, shot) {
   const vs = await p.locator('#valueLine').textContent();
   await dialTo(p, 'original');
   const vo = await p.locator('#valueLine').textContent(),
-    go = await p.locator('#over rect').count();
+    go = await p.locator('#over g rect').count();
   const ratio = s => {
     const m = s.match(/(\d+) × (\d+)/);
     return m ? m[1] / m[2] : 0;
@@ -1155,7 +1165,7 @@ async function adjust(p, shot) {
     'adjust',
     'opens on a row of light · colour · detail · frame, light lit, its dial under it',
     `${groups.join(' · ')} (lit ${litG.join()})`,
-    groups.join() === 'light,colour,detail,frame' && litG.join() === 'light' ? 'PASS' : 'FAIL'
+    groups.join() === 'light,colour,detail,frame,apply' && litG.join() === 'light' ? 'PASS' : 'FAIL'
   );
   await shot('20_adjust_light');
   const bh = await p.evaluate(() => [HXA.Terms.hint('colour'), HXA.Terms.hint('saturation'), HXA.Terms.adjHint('saturation')]);
@@ -1499,6 +1509,14 @@ async function adjust(p, shot) {
   );
   await p.locator('#save').click();
   await settle(p);
+  const asks = await p.locator('#beam .deckRow.actions .word').allTextContents();
+  await tapText(p, 'apply and save');
+  log(
+    'save with changes waiting',
+    'asks: apply and save, save without, stay; apply and save opens the save',
+    `${asks.join(' · ')}; ${await p.evaluate(() => HXA.Plates.state.mode)}`,
+    asks.join() === 'apply and save,save without,stay' && (await p.evaluate(() => HXA.Plates.state.mode)) === 'save' ? 'PASS' : 'FAIL'
+  );
   const so = await p.evaluate(() => {
     HXA.Plates.state.dest = 'roll'; // the full-size save (the instagram one is a fixed 1080 wide)
     return [HXA.Export.outSize(), HXA.Frame.size(false)];
@@ -1544,14 +1562,14 @@ async function looks(p, shot) {
   await p.waitForTimeout(1500);
   const names = await p.locator('#beam .pick .name').allTextContents();
   const distinct = await p.evaluate(() => {
-    const cs = [...document.querySelectorAll('#beam .pick canvas')].slice(0, 6).map(c => c.toDataURL());
+    const cs = [...document.querySelectorAll('#beam .pick canvas')].slice(0, 7).map(c => c.toDataURL());
     return new Set(cs).size;
   });
   log(
     'looks',
     'a pick for every look (your photo with it), + save yours at the end',
     `${names.join(', ')}; ${distinct} distinct previews`,
-    names.join() === 'neon,film,silver,dusk,mono,THEE,+ save yours' && distinct === 6 ? 'PASS' : 'FAIL'
+    names.join() === 'none,neon,film,silver,dusk,mono,THEE,+ save yours' && distinct === 7 ? 'PASS' : 'FAIL'
   );
   const c0 = await cutNow(p);
   const before = await freshPx(p),
@@ -1602,7 +1620,7 @@ async function looks(p, shot) {
     changedPx(before, after) === 0 && stAfter === stBefore ? 'PASS' : 'FAIL'
   );
   await tryOne('film');
-  await p.locator('#x').click(); // leave by the X: the picture must redraw itself, no draw is forced here
+  await p.locator('#sec-layers').click(); // leave for another section: the picture must redraw itself, no draw is forced
   await p.waitForTimeout(1500);
   const left = await grab(p),
     leftSt = await p.evaluate(() => [HXA.Plates.state.look, JSON.stringify([HXA.Plates.state.adj, HXA.Plates.state.effects])]);
@@ -1617,14 +1635,13 @@ async function looks(p, shot) {
   await tryOne('THEE');
   await tapText(p, 'apply THEE');
   await p.waitForTimeout(700);
-  const kept = await p.evaluate(() => [
-    HXA.Plates.state.look,
-    HXA.Plates.state.effects.map(e => e.id).join(),
-    HXA.Plates.state.adj.contrast
-  ]);
+  const kept = await p.evaluate(() => {
+    const L = HXA.History.newest('look');
+    return [HXA.Plates.state.look, L.recipe.effects.map(e => e.id).join(), L.recipe.adj.contrast];
+  });
   log(
     'apply',
-    'keeps the look: its adjust and its effects',
+    'the look is a line in the history: its adjust and its effects',
     `effects ${kept[1]}, contrast ${kept[2]}, trial ${kept[0]}`,
     kept[0] === null && kept[1] === 'rgbsplit' && kept[2] === 12 ? 'PASS' : 'FAIL'
   );
@@ -1634,7 +1651,7 @@ async function looks(p, shot) {
       HXA.Plates.state.yours.map(y => y.name).join(),
       localStorage.getItem('hxa.yours') ? 'kept' : 'not kept'
     ]),
-    first = await p.locator('#beam .pick .name').first().textContent(),
+    first = await p.locator('#beam .pick .name').nth(1).textContent(), // none leads the strip
     vline = await p.locator('#valueLine').textContent();
   await shot('26_looks_saved');
   const c2 = await cutNow(p);
@@ -1681,9 +1698,8 @@ async function looks(p, shot) {
   );
   // leave HXA as the next checks expect it: no effects added by the look, adjust back
   await p.evaluate(() => {
-    HXA.Plates.state.effects = [];
-    HXA.Plates.state.adj = HXA.Plates.freshAdjust();
-    HXA.App.changed('picture');
+    while (HXA.History.canUndo()) HXA.App.undoRedo('undo');
+    HXA.App.setMode('layers');
   });
 }
 

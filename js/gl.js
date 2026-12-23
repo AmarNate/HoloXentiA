@@ -159,12 +159,13 @@ void main() {
   // ── 3. textures and frame buffers ───────────────────────────────
 
   // a picture (ImageBitmap or canvas) onto the graphics chip
-  function texture(ctx, source) {
+  function texture(ctx, source, kind) {
     const gl = ctx.gl;
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    const k = kind || gl.RGBA; // ALPHA keeps one byte a point (the strokes)
+    gl.texImage2D(gl.TEXTURE_2D, 0, k, k, gl.UNSIGNED_BYTE, source);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     setFilter(gl);
     healthy(ctx, t, null);

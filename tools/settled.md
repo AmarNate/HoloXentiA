@@ -1,50 +1,63 @@
 # HXA · settled list
 
-Every correction Nate gave, in his words, and what proves it holds. Every pass re-runs the whole list. Lines 1-12 restored word for word from the 26 Nov chat on 4 Dec 2026.
+Every ruling and correction Nate gave, in plain words, and what proves it holds. Every pass re-runs the whole list. His own wording is kept privately (his ruling, 23 Dec 2026).
 
-| # | What he said | What proves it |
+| # | What is settled | What proves it |
 |---|---|---|
-| 1 | "opening settings shouldn't dim the picture, how am I gonna see the changes properly" | pixel diff of the photo with tools open vs closed: zero change outside the tool elements' own boxes |
-| 2 | "pics should scale to the editor screen regardless of their ratio ... the photo should fit whole" | the drawn photo rect holds the full image at its own ratio, tested on landscape, portrait and square photos |
-| 3 | "the default ratio in which they'll end up are story and post options" | ratio control offers original, post 4:5, story 9:16; the crop shows as a guide on the whole photo |
-| 4 | "make the X bloom lower, smaller so the picture lifts and I can see all changes" (superseded 4 Dec by 28) | the photo takes the screen; with the deck down nothing is over it |
-| 5 | "the ui takes too much space ... the picture should definitely be the one in focus because that's what we're editing" | HUD coverage measured per state (frames-and-hud, HUD check 8); photo is the largest element on every board |
-| 6 | "artsy stuff are effects (presets that have their own options) while general settings like brightness and stuff is under one umbrella" | tool tree: Adjust (light, colour, detail, frame) / Effects (each with its own options) / Looks |
-| 7 | "effects do absolutely nothing" | every slider that is drawn changes the photo: function check proves a pixel change for each |
-| 8 | "Load photo does nothing because it's iphone preview. Would need an artifact to test" | load tested in a published page; the iPhone photo picker is NEEDS HIS HANDS |
-| 9 | tools always bloom from the X, fixed at bottom centre; "Straight line" slider; "Diagonal split" compare | X position from the db; slider is a straight line; compare splits on the diagonal |
-| 10 | "don't ask me to sketch haha" | sketches arrive without asking first |
-| 11 | "standards, books, academy = good for knowledge of how things work ... not for translating those things into most basic literal UI" | every board traces back to the bench device, not to a stock editor layout |
-| 12 | "were are the skills named and checked at the beginning of every message?" | every build message opens with the status line |
-| 13 | (4 Dec) layers left of the X, effects right; a mask on an effect or a layer | the section words: layers centre x < X centre x < effects centre x (db sections); every effect and every layer can carry a mask (check lines) |
-| 14 | (4 Dec) "I need this one to be top notch, because it's the tool I'm gonna use constantly" | full path on every build; independent reviewer agent before every sheet |
-| 15 | (4 Dec) layers board: "Yes i like that" | layers listed top-down on the left beam edge, blend dial, opacity slider; '+ layer' and 'mask' on the right edge (renamed α0.2, see 24) |
-| 16 | (4 Dec) shutter board: "Siii mamaaaa" | the mask (was shutter) drawn as thin dashed lines only (inner full strength, dotted outer = feather end, centre handle); zero dimming of the photo (pixel diff); row size/feather/invert |
-| 17 | (4 Dec) export board: "Yasss work Ux" | save opens export in the beam; original/post/story; dashed crop guide on the whole photo + size readout; camera roll and instagram through the share sheet |
-| 18 | (4 Dec) "is the ui gonna be black and white like that and so acute or are we doing some wild shit?" | the look pass gives HXA its own look; the bones boards are never shipped as the skin |
-| 19 | (4 Dec) look v1: "it don't have depth, maybe some backlight, a bit of shine around the triangle" | shine falls OUTSIDE the beam triangle only (inside stays dark behind the sliders, settled 26 Nov); backlight spills round the plate's edges; photo pixels identical with and without (pixel diff = 0) |
-| 20 | (4 Dec) "change font to be digi/holo, make the letters be lights so they shine when used and dark when not, but like lights turned off, not black or white. Kind of what we did in AyVee" | every word is the dot-light font (Doto 900); lit = pale core + bloom in the beam colour; unlit = the beam colour at low value, no glow, never black/white/grey; unlit text contrast >= 4.5:1 |
-| 21 | (4 Dec) "can the font be in colors tho?" → "Follow the photo" | letters lit and off take the beam colour read from each photo; off lamps lifted per colour to >= 4.5:1 contrast (measured on every kit photo) |
-| 22 | (4 Dec) α0.1 sheets (plates, shutter, save): "Otherwise yes all" | plates rows, shutter as lines, save guide + real-size readout as on HXA_a01_*.png |
-| 23 | (4 Dec) "can you make the options for layering like overlay, screen, darken, etc.?" | 17 blends (normal, darken, multiply, colour burn, lighten, screen, colour dodge, add, overlay, soft light, hard light, difference, exclusion, hue, saturation, colour, luminosity) on a dial; all 17 draw distinct pictures on two colour photos (check line) |
-| 24 | (4 Dec, on α0.1 live) "ui is very unclear as to what is what" · "I don't know what plates mean, to you, i don't usually meet plates in working with photos" | no invented names: layers, mask, effects, the standard tool names (terms.js); every open section shows a hint line saying what the thing in use does (check: every word whole, every hint inside the beam) |
-| 25 | (4 Dec) "are we making user guides as agreed" (ruling 28 Nov: an interactive manual inside every app plus a notes spot) | the guide word sits at the top on every screen; the manual has a page per part with what it is / how to use it / why it is here, next/back, your notes (check lines) |
-| 26 | (4 Dec) "you don't have to rename everything for me, I know what a zoom blur is" | standard names only, no second naming set or switch |
-| 27 | (4 Dec) "it's important to me that there are lights and depth and it's friendly for me to use both vision and understanding" | the light (beam, shine outside, backlight, lamps) unchanged; guide body text a size up in lit lamps; hints on every control |
-| 28 | (4 Dec, on α0.2 live, with his own PicsArt mock-up) "the ui is still half a screen ... pic is like 50% or less" · "make the ui retractable ... pic takes the screen like in picsart ... pop the menu up and see the changes, pull the menu back and bam whole pic is there" · "invert options inside the triangle so if they are holo it makes sense" | the photo takes the screen (width-limited, standing just above the X row); the deck is a wide, shallow hologram cast up from the X over the photo's bottom, every control inside it (check: nothing above the deck); swipe down or tap X pulls it back, swipe up from the X row or a section word brings it out (check line) |
-| 29 | (4 Dec) "leave background pitch black so I can see it against a black background ... finished pic against black always" | field #000, no glow round the photo; the deck is drawn as screen (light only), never dimming the picture (check line) |
-| 30 | (5 Dec) "options blend with the background" · "add a little fade on the ui when it pops up and dial shadow contrast ... I need to see how it affects the pic but not at the cost of not seeing what I'm doing" | smoked glass under the deck, 38 % to 74 % black while up, gone when down (check); the deck fades up |
-| 31 | (5 Dec) "effects would make sense to be packaged as picks ... select which one you want in a strip" | the effects open on the picks strip, one preview of the picture per effect (check: every pick its own preview; tap a pick adds it) |
-| 32 | (5 Dec) "THEE rgb split look" (his 3 Dec 2022 portrait) | rgb split moves red against cyan |
-| 33 | (5 Dec) home and icon: "shining a spotlight from above and there is a hologram ... a static element that you overlay a glitch effect on ... magenta red meets blue meets green or teal" → "Love it!" | the home scene and icon-512 / icon-180 as on HXA_a02b_home_icon (check: home scene drawn before a photo, gone after) |
-| 34 | (5 Dec) mask: "not sure where that goes" · "no apply button so I'm not sure if it's on" → picked: say what it's on, before/after peek | the hint names the owner and inside / outside / off (check); on / off; hold to compare (check); apply / cancel (check: cancel restores the mask and the picture exactly) |
-| 35 | (5 Dec) "apply could also transfer to effects ... test out without applying" → leaving without apply throws it away | picks are tried first: cancel restores the picture exactly, leaving drops the trial, apply numbers it (checks) |
-| 36 | (5 Dec) "I just don't want to have to click effect > adjust > click to open the menu to apply > click apply" | apply and cancel are in the deck the moment a pick is tapped (check: tap a pick, apply is lit in the row) |
-| 37 | (5 Dec) α0.3 boards, all four: "Yes" (adjust with light · colour · detail · frame, a dot on what changed, dodge & burn by finger; grading with a rainbow and an amount; frame with a dashed crop and thirds, ratios, rotate · flip · reset; looks as picks, strength, apply / cancel, + save yours) | as on HXA_a03_*.jpg; the function check's α0.3 lines (every slider moves the picture, dodge / burn / erase / clear, crop shapes and corners, straighten fills, looks tried / cancelled exactly / applied / saved) |
-| 38 | (5 Dec) curves: "I never used that tbh" | no curves in adjust (it can come back if he asks) |
-| 39 | (5 Dec) "small faint H and A next to X, don't want no beef with X" → capital H, the X, capital A; sheet: "Yes" | faint H and A in the gaps either side of the X, never lit, not a control (check: room on both sides, pointer-events none) |
-| 40 | (5 Dec, his phone) "widescreen pics clip like this"; sheet: yes ("Honestly fucking killing it") | a photo wider than its room sits in the middle of it; a 16:9 photo is 10 % or less under the deck in layers, effects, adjust and looks (check) |
-| 41 | (5 Dec) α0.4 boards: the eight effects at their starting settings "Yes"; glitch reroll, bokeh's oval, centres for vignette and rays "Yes"; the name left to Claude ("light rays") | every option of the eight changes the picture; reroll moves the glitch; bokeh opens masked and inverted; vignette and rays drag a centre (checks) |
-| 42 | (5 Dec) "we didn't address the rest of the Xs. The landing page and icon (also X is not centered)" · "we just don't want to resemble X in any way shape or form" | H and A beside the X on the landing page and the icon; the icon's hologram centred in its square (make_icon.js; check: icon centre within 2 % of the middle) |
-| 43 | (5 Dec) "X is white, doesn't read like a hologram" → "up the vibrancy a bit and some shine ... we want the bling bling" | the X and its letters are see-through light with lit edges, glow, scanlines and glints (home.js); no solid white body |
-| 44 | (7 Dec) icons and homes round: "can we think up of a landing page like we have for hxa? ... if we could make them animate ... just smth for idle homescreen" · "HXA x serves both as home screen and start"; storyboard (lamp, cone, projection, quiet loop): yes; idle: a quiet loop, the homes only | the home arrives and loops (check: running after load; lit grows lamp < cone < rest; stops once a photo lands); held at rest it matches the approved still (sheet) |
+| 1 | opening the tools never dims the picture | pixel diff of the photo with tools open vs closed: zero change outside the tool elements' own boxes |
+| 2 | a photo shows whole, at any ratio | the drawn photo rect holds the full image at its own ratio, tested on landscape, portrait and square photos |
+| 3 | the finished picture is a post or a story, or the original | ratio control offers original, post 4:5, story 9:16; the crop shows as a guide on the whole photo |
+| 4 | the X sits low and small so the picture is seen (replaced by 28) | the photo takes the screen; with the deck down nothing is over it |
+| 5 | the photo is the focus; the tools take little room | HUD coverage measured per state (frames-and-hud, HUD check 8); photo is the largest element on every board |
+| 6 | artsy things are effects with their own options; general settings sit under one umbrella | tool tree: Adjust (light, colour, detail, frame) / Effects (each with its own options) / Looks |
+| 7 | every effect does something you can see | every slider that is drawn changes the photo: function check proves a pixel change for each |
+| 8 | loading is tested where it can really load | load tested in a published page; the iPhone photo picker is NEEDS HIS HANDS |
+| 9 | tools come from the X, fixed at the bottom centre; a straight slider. The diagonal split compare is retired (23 Dec): hold to compare stays | X position from the db; the slider is a straight line; hold to compare shows the picture without what is being tried (check) |
+| 10 | sketches come without asking first (a way of working, not the app) | sketches arrive without asking first |
+| 11 | standards teach how things work; they are not the look | every board traces back to the bench device, not to a stock editor layout |
+| 12 | build messages open with the status line (a way of working, not the app) | every build message opens with the status line |
+| 13 | layers left of the X, effects right; a mask on an effect or a layer | the section words: layers centre x < X centre x < effects centre x (db sections); every effect and every layer can carry a mask (check lines) |
+| 14 | top notch: the tool he uses all the time | full path on every build; independent reviewer agent before every sheet |
+| 15 | the layers board | the layers row in the deck, blend dial, opacity slider, + layer and mask under it |
+| 16 | the mask board: thin lines only | the mask (was shutter) drawn as thin dashed lines only (inner full strength, dotted outer = feather end, centre handle); zero dimming of the photo (pixel diff); row size/feather/invert |
+| 17 | the export board | save opens export in the beam; original/post/story; dashed crop guide on the whole photo + size readout; camera roll and instagram through the share sheet |
+| 18 | the bones boards are never the skin | the look pass gives HXA its own look; the bones boards are never shipped as the skin |
+| 19 | depth, a shine round the triangle (the light round the photo went with 29) | shine falls outside the deck's edges; photo pixels identical with and without |
+| 20 | letters are lights: they shine when used and are switched off when not, never black or white | every word is the dot-light font (Doto 900); lit = pale core + bloom in the beam colour; unlit = the beam colour at low value, no glow, never black/white/grey; unlit text contrast >= 4.5:1; over the brightest photo too (`tools/scripts/found_check.py bright_photo`) |
+| 21 | the letters follow the photo's colour | letters lit and off take the beam colour read from each photo; off lamps lifted per colour to >= 4.5:1 contrast (measured on every kit photo) |
+| 22 | the α0.1 sheets | save guide and the real size as on the sheets (`found_check.py save_words`) |
+| 23 | blends like overlay, screen, darken | 17 blends (normal, darken, multiply, colour burn, lighten, screen, colour dodge, add, overlay, soft light, hard light, difference, exclusion, hue, saturation, colour, luminosity) on a dial; all 17 draw distinct pictures on two colour photos (check line) |
+| 24 | plain standard names, and a hint on everything | no invented names anywhere, messages included (`found_check.py no_webgl2`); a hint in every section (check: every word whole, every hint inside the beam) |
+| 25 | a manual inside the app, plus a notes spot | the guide word sits at the top on every screen; the manual has a page per part with what it is / how to use it / why it is here, next/back, your notes (check lines); the guide fits the live build (`found_check.py guide`) |
+| 26 | no second naming set | standard names only, no second naming set or switch |
+| 27 | lights and depth, friendly for sight and understanding | the light (beam, shine outside, backlight, lamps) unchanged; guide body text a size up in lit lamps; hints on every control |
+| 28 | the photo takes the screen; the tools pull up over it and back | the photo takes the screen (width-limited, standing just above the X row); the deck is a wide, shallow hologram cast up from the X over the photo's bottom, every control inside it (check: nothing above the deck); swipe down or tap X pulls it back, swipe up from the X row or a section word brings it out (check line) |
+| 29 | pitch black round the photo, always | field #000, no glow round the photo; the deck is drawn as screen (light only), never dimming the picture (check line) |
+| 30 | the options stand out from the photo, and the photo is still seen | smoked glass under the deck while it is up, gone when down; darker over a bright photo, every word 4.5 to 1 (`found_check.py bright_photo`) |
+| 31 | effects as picks in a strip | the effects open on the picks strip, one preview of the picture per effect (check: every pick its own preview; tap a pick adds it) |
+| 32 | THEE rgb split look | rgb split moves red against cyan |
+| 33 | home and icon: a spotlight onto a hologram, red meeting blue meeting teal | the home scene and icon-512 / icon-180 as on HXA_a02b_home_icon (check: home scene drawn before a photo, gone after) |
+| 34 | the mask says where it goes and whether it is on | the hint names the owner and inside / outside / off (check); on / off; hold to compare (check); apply / cancel (check: cancel restores the mask and the picture exactly) |
+| 35 | effects are tried first; leaving without apply throws them away | picks are tried first: cancel restores the picture exactly, leaving drops the trial, apply numbers it (checks) |
+| 36 | apply is one tap, right there | apply and cancel are in the deck the moment a pick is tapped (check: tap a pick, apply is lit in the row) |
+| 37 | the α0.3 boards (since 18 Dec adjust is applied per group: 46) | as on HXA_a03_*.jpg; the function check's α0.3 lines (every slider moves the picture, dodge / burn / erase / clear, crop shapes and corners, straighten fills, looks tried / cancelled exactly / applied / saved) |
+| 38 | no curves | no curves in adjust (it can come back if he asks) |
+| 39 | a faint capital H and A beside the X, no competition for it | faint H and A in the gaps either side of the X, never lit, not a control (check: room on both sides, pointer-events none) |
+| 40 | wide photos sit in the middle, clear of the deck | a photo wider than its room sits in the middle of it; a 16:9 photo is 10 % or less under the deck in layers, effects, adjust and looks (check) |
+| 41 | the eight effects of α0.4 at their starting settings; the name light rays | every option of the eight changes the picture; reroll moves the glitch; bokeh opens masked and inverted; vignette and rays drag a centre (checks) |
+| 42 | H and A on the home and the icon too, the X in the middle | H and A beside the X on the landing page and the icon; the icon's hologram centred in its square (make_icon.js; check: icon centre within 2 % of the middle) |
+| 43 | the X is see-through light with shine, not solid white | the X and its letters are see-through light with lit edges, glow, scanlines and glints (home.js); no solid white body |
+| 44 | the home arrives, then a quiet loop, homes only | the home arrives and loops (check: running after load; lit grows lamp < cone < rest; stops once a photo lands); held at rest it matches the approved still (sheet) |
+| 45 | (18 Dec) one history: every apply is a line in his order; undo and redo walk it | `tools/scripts/behaviour_check.py`; 120 random steps back and forth, every picture exact (`random_check.py`) |
+| 46 | (18 Dec) adjust is applied group by group; a group keeps its waiting changes while he moves between groups; leaving adjust drops them | `behaviour_check.py`: groups keep waiting changes; leaving drops them; apply is one line |
+| 47 | (18 Dec) a look lies on top of everything and never wipes effects; none takes it off; one look at a time | `behaviour_check.py`: a look wipes nothing; none gives the picture without a look |
+| 48 | (18 Dec) hiding the deck keeps what is being tried; only cancel, back or another section drops it | `behaviour_check.py`: a tried effect stays on with the deck hidden, and the deck comes back to it |
+| 49 | (18 Dec) a finger sliding off a slider never pulls the deck down | `behaviour_check.py`: the finger slides 120 px down and 200 px up off the slider |
+| 50 | (19 Dec) no limit on layers or effects | `behaviour_check.py`: six layers; `found_check.py sixth_layer` |
+| 51 | (20 Dec) saving while something is being tried asks first: apply and save, save without, stay | `behaviour_check.py`: all three answers, with the deck hidden too |
+| 52 | (20 Dec) a centre that went under the deck can be picked up again, and the deck fades while it moves | `tools/check.js`; the feel needs his finger |
+| 53 | (20 Dec) zoom with two fingers, a readout, a double tap for the whole picture; perspective by the usual names | `behaviour_check.py`: zoom stops at 800 %, the save is not zoomed; the tipped crop holds only picture |
+| 54 | (23 Dec) reports go to an email made just for the apps | `tell` in js/db.js: empty hides the send word until he has the address |
+| 55 | (23 Dec) look, don't take: all rights reserved | LICENSE |
+| 56 | (23 Dec) chat lines stay out of the public repo; the README stays | this list is in plain words; his own lines are in his fallback folder |
+| 57 | (23 Dec) work is never lost to a reload | `tools/scripts/keep_check.py` |

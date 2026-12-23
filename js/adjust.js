@@ -1,6 +1,7 @@
 /* HXA · adjust (α0.3)
  * Contents:
- *   1. the strokes: dodge & burn painted on two soft masks that follow the photo (stack units)
+ *   1. the strokes: dodge & burn painted on two soft masks that follow the photo (stack units), and the path of every
+ *      stroke, which is what a line of the history keeps (α0.5.1)
  *   2. the light and colour pass: exposure (and the strokes), warmth, tint, the tones, contrast, saturation, grading
  *   3. the detail pass: noise, texture, clarity, dehaze (clarity and dehaze read a small blurred copy)
  *   4. running them: after the layers, before the effects; a pass that would change nothing is skipped
@@ -21,37 +22,50 @@ window.HXA = window.HXA || {};
 
   // ── 1. the strokes ──────────────────────────────────────────────
 
+  const NAMES = ['dodge', 'burn'];
   const masks = { dodge: null, burn: null };
-  let painted = false;
+  let painted = false,
+    rev = 0, // counts every change of the strokes, so two moments can be told apart
+    paths = []; // what was painted, as strokes: { m: mode, r: size, a: strength, p: [x, y, x, y …] }
 
-  function ensureMasks() {
+  // the masks' size for the photo at the bottom of the layers
+  function maskSize() {
     const b = P.state.plates[0];
-    if (!b) return false;
-    const L = DB.brush.maskLongEdge,
-      k = L / Math.max(b.W, b.H),
-      w = Math.max(1, Math.round(b.W * k)),
-      h = Math.max(1, Math.round(b.H * k));
-    ['dodge', 'burn'].forEach(n => {
-      if (!masks[n] || masks[n].width !== w || masks[n].height !== h) {
-        masks[n] = document.createElement('canvas');
-        masks[n].width = w;
-        masks[n].height = h;
-        painted = false;
-        dirty = true;
-      }
+    if (!b) return null;
+    const k = DB.brush.maskLongEdge / Math.max(b.W, b.H);
+    return [Math.max(1, Math.round(b.W * k)), Math.max(1, Math.round(b.H * k))];
+  }
+
+  // a pair of empty masks at that size, made again only when the size is another one; true when they were made new
+  function sized(pair) {
+    const s = maskSize();
+    if (!s || (pair.dodge && pair.dodge.width === s[0] && pair.dodge.height === s[1])) return false;
+    NAMES.forEach(n => {
+      pair[n] = document.createElement('canvas');
+      [pair[n].width, pair[n].height] = s;
     });
     return true;
   }
 
-  // one soft dab at (x, y) in stack units; r in stack units of the short side; a = how much it adds (0..1)
-  function dab(mode, x, y, r, a) {
-    if (!ensureMasks()) return;
-    const w = masks.dodge.width,
-      h = masks.dodge.height,
+  function ensureMasks() {
+    if (!P.state.plates[0]) return false;
+    if (sized(masks)) {
+      painted = false;
+      paths = [];
+      dirty = true;
+      rev++;
+    }
+    return true;
+  }
+
+  // one soft dab on a pair of masks at (x, y) in stack units; r in stack units of the short side; a = how much it adds
+  function dabOn(pair, mode, x, y, r, a) {
+    const w = pair.dodge.width,
+      h = pair.dodge.height,
       px = x * w,
       py = y * h,
       pr = Math.max(1, r * Math.min(w, h));
-    const targets = mode === 'erase' ? [masks.dodge, masks.burn] : [masks[mode]];
+    const targets = mode === 'erase' ? [pair.dodge, pair.burn] : [pair[mode]];
     targets.forEach(cv => {
       const g = cv.getContext('2d'),
         grad = g.createRadialGradient(px, py, 0, px, py, pr);
@@ -62,32 +76,92 @@ window.HXA = window.HXA || {};
       g.fillStyle = grad;
       g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
     });
-    if (mode !== 'erase') painted = true;
-    dirty = true;
   }
 
-  // a stroke from one point to the next, dabbed every quarter of a radius so it never beads
-  function stroke(mode, x0, y0, x1, y1, r, a) {
-    const b = P.state.plates[0];
-    if (!b) return;
-    const asp = b.W / b.H,
+  // from one point to the next, dabbed every quarter of a radius so it never beads
+  function strokeOn(pair, mode, x0, y0, x1, y1, r, a) {
+    const b = P.state.plates[0],
+      asp = b.W / b.H,
       dx = (x1 - x0) * Math.max(1, asp),
       dy = (y1 - y0) * Math.max(1, 1 / asp),
       n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.25)));
-    for (let i = 1; i <= n; i++) dab(mode, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, r, a);
+    for (let i = 1; i <= n; i++) dabOn(pair, mode, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, r, a);
+  }
+
+  // the finger comes down: a new stroke starts with one dab
+  function dab(mode, x, y, r, a) {
+    if (!ensureMasks()) return;
+    paths.push({ m: mode, r, a, p: [x, y] });
+    dabOn(masks, mode, x, y, r, a);
+    if (mode !== 'erase') painted = true;
+    dirty = true;
+    rev++;
+  }
+
+  // the finger moves on; another size or strength halfway (a zoom) is another stroke that goes on from there
+  function stroke(mode, x0, y0, x1, y1, r, a) {
+    if (!ensureMasks()) return;
+    let s = paths[paths.length - 1];
+    if (!s || s.m !== mode || s.r !== r || s.a !== a) {
+      s = { m: mode, r, a, p: [x0, y0], on: true }; // on: it goes on from the stroke before it, so no first dab
+      paths.push(s);
+    }
+    s.p.push(x1, y1);
+    strokeOn(masks, mode, x0, y0, x1, y1, r, a);
+    if (mode !== 'erase') painted = true;
+    dirty = true;
+    rev++;
+  }
+
+  // strokes painted again from their paths onto a pair of masks: the same dabs in the same order
+  function replay(pair, list) {
+    NAMES.forEach(n => pair[n].getContext('2d').clearRect(0, 0, pair[n].width, pair[n].height));
+    list.forEach(s => {
+      if (!s.on) dabOn(pair, s.m, s.p[0], s.p[1], s.r, s.a);
+      for (let i = 2; i < s.p.length; i += 2) strokeOn(pair, s.m, s.p[i - 2], s.p[i - 1], s.p[i], s.p[i + 1], s.r, s.a);
+    });
+  }
+
+  // after erasing: rubbing out only ever halves the last trace, so what is left can be too faint to see and still
+  // count as a change waiting; when nothing on either mask passes NOTHING, the strokes are gone (α0.5.1)
+  const NOTHING = 10; // of 255 on the mask: 2 of 255 in a mid grey, 5 near white
+  function rubbedOut() {
+    if (!painted) return;
+    const left = NAMES.some(n => {
+      const c = masks[n],
+        d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > NOTHING) return true;
+      return false;
+    });
+    if (!left) clearStrokes();
   }
 
   function clearStrokes() {
-    ['dodge', 'burn'].forEach(n => masks[n] && masks[n].getContext('2d').clearRect(0, 0, masks[n].width, masks[n].height));
+    NAMES.forEach(n => masks[n] && masks[n].getContext('2d').clearRect(0, 0, masks[n].width, masks[n].height));
     painted = false;
+    paths = [];
     dirty = true;
+    rev++;
+  }
+
+  // the strokes a kept bench had waiting, painted again on the photo that came back
+  function takeStrokes(list) {
+    if (!list || !list.length || !ensureMasks()) return;
+    paths = list;
+    replay(masks, paths);
+    painted = true;
+    dirty = true;
+    rev++;
   }
 
   // the masks are dropped with the photo they belonged to
   function forgetStrokes() {
     masks.dodge = masks.burn = null;
+    again.dodge = again.burn = null;
     painted = false;
+    paths = [];
     dirty = true;
+    rev++;
   }
 
   // ── 2. the light and colour pass ────────────────────────────────
@@ -270,32 +344,35 @@ void main() {
     smallB = b;
   }
 
-  // the dodge & burn as they are now, kept with a light line when it is applied (α0.5); null when none are painted
+  // the dodge & burn as they are now, kept with a light line when it is applied (α0.5); null when none are painted.
+  // α0.5.1: the line keeps the path of every stroke (a few kilobytes), not two whole pictures (12 MB a step)
   function snapshot() {
-    if (!painted || !ensureMasks()) return null;
-    const keep = n => {
-      const c = document.createElement('canvas');
-      c.width = masks[n].width;
-      c.height = masks[n].height;
-      c.getContext('2d').drawImage(masks[n], 0, 0);
-      return c;
-    };
-    return { painted: true, dodge: keep('dodge'), burn: keep('burn'), tex: null };
+    return painted ? { painted: true, paths } : null;
   }
 
-  // a line's own strokes on the chip, made once and kept with the line
+  // a line's own strokes on the chip: painted again from their paths when the line runs. The last few lines used stay
+  // on the chip, so undo and redo near the top of the list paint nothing again; the memory never grows past them
+  const HELD = 16; // 1.5 MB each: only how much was painted is kept, one byte a point
+  const again = { dodge: null, burn: null }; // the masks a line's strokes are painted on again
+  let held = [];
+
   function lineTextures(ctx, S) {
-    if (!S.tex) {
-      S.tex = [HXA.GL.texture(ctx, S.dodge), HXA.GL.texture(ctx, S.burn)];
-      S.gl = ctx.gl;
-    }
-    return S.tex;
+    const had = held.find(x => x.S === S && x.gl === ctx.gl);
+    if (had) return had.tex;
+    sized(again);
+    replay(again, S.paths);
+    const tex = NAMES.map(n => HXA.GL.texture(ctx, again[n], ctx.gl.ALPHA));
+    held.push({ S, gl: ctx.gl, tex });
+    if (held.length > HELD) letGo(held.shift());
+    return tex;
   }
+
+  const letGo = x => x.tex.forEach(t => x.gl.deleteTexture(t));
 
   // a line leaving the history: its stroke pictures leave the chip
   function forgetLine(S) {
-    if (S.tex && S.gl) S.tex.forEach(t => S.gl.deleteTexture(t));
-    S.tex = null;
+    held.filter(x => x.S === S).forEach(letGo);
+    held = held.filter(x => x.S !== S);
   }
 
   // the adjust values a from 'from'; returns [result, spare]; while he holds compare, nothing runs
@@ -358,8 +435,25 @@ void main() {
     progs = null;
     smallA = smallB = null;
     texD = texB = null;
+    held = [];
     dirty = true;
   }
 
-  HXA.Adjust = { run, reset, idle, stroke, dab, clearStrokes, forgetStrokes, snapshot, forgetLine, painted: () => painted };
+  HXA.Adjust = {
+    run,
+    reset,
+    idle,
+    stroke,
+    dab,
+    rubbedOut,
+    clearStrokes,
+    forgetStrokes,
+    takeStrokes,
+    snapshot,
+    forgetLine,
+    heldLines: () => held.length,
+    strokesNow: () => paths,
+    strokesRev: () => rev,
+    painted: () => painted
+  };
 })();

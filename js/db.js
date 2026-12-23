@@ -1,12 +1,59 @@
 /* HXA · db
- * The locked numbers the build reads. The full record (rulings, dates, the why) is db.json;
- * every count and contract below is used by the code, so the two cannot drift apart.
+ * The locked numbers, and the only copy of them: every count and contract below is read by the code, so the record
+ * and the build cannot drift apart. The rulings behind them, with dates, are in tools/settled.md.
  */
 window.HXA = window.HXA || {};
 
 HXA.DB = {
-  version: 'α0.5',
-  stage: { width: 402, height: 874 },
+  version: 'α0.5.1',
+  tell: '', // where his testers' notes go: an email address; empty hides the send word
+  // what each version brought, newest first (the guide's page "what changed"; the full record is CHANGELOG.md)
+  patches: [
+    [
+      'α0.5.1',
+      '23 December 2026',
+      [
+        'Your photo and every step survive a reload, a closed app and a locked phone. What you were trying comes back too.',
+        'Dodge & burn no longer fills the phone\u2019s memory: paint and apply as many times as you like.',
+        'Turn the phone sideways and back, and everything is the size it was.',
+        'Hints and unlit words read on a bright photo.',
+        'rotate keeps the crop you drew. reset all takes the painted light away too.',
+        'The save shows its real size before you tap, and never hands over an older picture.',
+        'A picture that cannot be opened is named, and the others still land.',
+        'A look that could not be kept says so. Two open tabs no longer wipe each other\u2019s looks.',
+        'Sliders and dials work from a keyboard.',
+        'New pages here: zoom, where your photo is kept, and this one.'
+      ]
+    ],
+    [
+      'α0.5',
+      '22 December 2026',
+      [
+        'undo and redo: everything you apply is a line in your history, in your order.',
+        'Zoom with two fingers, up to 800 %. Perspective: vertical and horizontal, in frame.',
+        'adjust is applied group by group. A look lies on top of everything and never wipes your effects; none takes it off.',
+        'Save asks first when something is still being tried.',
+        'No limit on layers or effects.'
+      ]
+    ],
+    [
+      'α0.4.1',
+      '7 December 2026',
+      ['The home moves: the lamp, the cone, the hologram.', 'Hiding the deck never throws away what you are trying.']
+    ],
+    [
+      'α0.4',
+      '5 December 2026',
+      [
+        'Eight new effects: halation, grain, light leak, bokeh, vignette, mono, light rays and glitch.',
+        'An effect is tried first and kept by apply.'
+      ]
+    ],
+    ['α0.3', '5 December 2026', ['adjust: light, colour, detail and frame. Dodge & burn, grading, looks, and looks of your own.']],
+    ['α0.2', '4 December 2026', ['The first effects, the mask, and the deck cast up from the X.']],
+    ['α0.1', '4 December 2026', ['Layers, seventeen blends, and the full-size save.']]
+  ],
+  stage: { width: 402 },
   // the X, measured from the bottom of the screen; the beam and every row hang off it
   x: { fromBottom: 58 },
   // rows in the beam, measured down from the plate's bottom edge
@@ -36,8 +83,7 @@ HXA.DB = {
     'colour',
     'luminosity'
   ],
-  // saveFramePixels: the biggest stack a save draws (the iPhone's 24 MP photo fits whole; a 48 MP one is saved at 24 MP)
-  // four rows fit each edge of the beam: four layers, four effects for now
+  // saveFramePixels: the biggest stack a save draws (the iPhone's 24 MP photo fits whole; a 48 MP one is saved at 25 MP)
   limits: { yours: 12, workLongEdge: 2048, canvasPixels: 16777216, saveFramePixels: 25000000 },
   // the mask: an oval on the photo; the layer or effect it sits on lands only inside it (or only outside, inverted)
   shutter: { cx: 0.5, cy: 0.47, size: 0.42, aspect: 1.45, featherAt1080: 60 },

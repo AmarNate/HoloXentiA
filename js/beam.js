@@ -28,11 +28,22 @@ window.HXA = window.HXA || {};
   // finger; a click whose touch began before the hold fired is that release, and is swallowed (a new tap is not)
   let lastDown = 0,
     holdAt = -1;
-  document.addEventListener('pointerdown', () => (lastDown = performance.now()), true);
+  // is he moving with the keyboard or with a finger? the last of the two decides whether the place is shown
+  const keys = on => document.documentElement.classList.toggle('keys', on);
+  document.addEventListener('keydown', () => keys(true), true);
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      lastDown = performance.now();
+      keys(false);
+    },
+    true
+  );
   document.addEventListener(
     'click',
     e => {
-      if (lastDown <= holdAt) {
+      if (lastDown <= holdAt && e.detail !== 0) {
+        // (a click from the keyboard, detail 0, is nobody's release)
         e.stopPropagation();
         e.preventDefault();
       }
@@ -63,6 +74,13 @@ window.HXA = window.HXA || {};
       held = false;
     });
     btn.addEventListener('contextmenu', e => e.preventDefault());
+    // from the keyboard: Enter is the tap, Shift and Enter the hold
+    if (hold)
+      btn.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || !e.shiftKey) return;
+        e.preventDefault();
+        hold();
+      });
   }
 
   function word(text, lit, sub, tap, hold, label) {
@@ -101,10 +119,18 @@ window.HXA = window.HXA || {};
     return box;
   }
 
+  // a row that runs past the deck brings its lit word into view (the sixth layer used to be chosen out of sight)
+  function showLit(box) {
+    const b = box.querySelector('.lit');
+    if (!b || box.scrollWidth <= box.clientWidth) return;
+    box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2;
+  }
+
   // the dial: a row of names on one strip, the chosen one lit in the middle, the rest fading into the beam's edges;
   // swipe to turn it (it settles on the nearest), or tap a name you can see; ids go in, the chosen id comes out
   function dial(ids, selected, pick, marked, nameOf) {
     nameOf = nameOf || T.name;
+    const go = id => id !== selected && pick(id);
     const y = Li.L.rowsTop + DB.rows.params,
       w = Math.min(Li.edgeX(1, y) - Li.edgeX(-1, y) - 16, 320),
       box = document.createElement('div'),
@@ -133,10 +159,32 @@ window.HXA = window.HXA || {};
         const near = kids.reduce((best, k) => (Math.abs(x + centre(k) - w / 2) < Math.abs(x + centre(best) - w / 2) ? k : best));
         at = w / 2 - centre(near);
         put(at);
-        const id = ids[kids.indexOf(near)];
-        if (id !== selected) pick(id);
+        go(ids[kids.indexOf(near)]);
       }
     );
+    dialKeys(box, kids, ids, selected, go);
+  }
+
+  // the dial for the keyboard and a screen reader: a list, one stop for Tab, the arrows turn it
+  function dialKeys(box, kids, ids, selected, go) {
+    const at = Math.max(0, ids.indexOf(selected));
+    box.tabIndex = 0;
+    box.dataset.key = 'dial';
+    box.setAttribute('role', 'listbox');
+    box.setAttribute('aria-orientation', 'horizontal');
+    box.setAttribute('aria-label', 'options');
+    kids.forEach((k, i) => {
+      k.id = 'opt-' + i;
+      k.setAttribute('role', 'option');
+      k.setAttribute('aria-selected', i === at);
+    });
+    box.setAttribute('aria-activedescendant', 'opt-' + at);
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: ids.length - 1 };
+    box.addEventListener('keydown', e => {
+      if (!(e.key in to)) return;
+      e.preventDefault();
+      go(ids[Math.max(0, Math.min(ids.length - 1, to[e.key]))]);
+    });
   }
 
   // the dial's hands: a drag turns the strip, a release without a drag is a tap on the name under the finger
@@ -183,7 +231,10 @@ window.HXA = window.HXA || {};
     t.className = 'track';
     t.setAttribute('role', 'slider');
     t.setAttribute('aria-label', label);
-    t.setAttribute('aria-valuenow', Math.round(v * 100));
+    t.setAttribute('aria-valuemin', 0);
+    t.setAttribute('aria-valuemax', 100);
+    t.tabIndex = 0;
+    t.dataset.key = 'slider ' + label;
     t.style.left = x0 + 'px';
     t.style.width = w + 'px';
     t.style.top = y - 15 + 'px';
@@ -193,6 +244,8 @@ window.HXA = window.HXA || {};
     const fill = t.querySelector('.fill'),
       knob = t.querySelector('.knob');
     const set = val => {
+      v = val;
+      t.setAttribute('aria-valuenow', Math.round(val * 100));
       const a = o.centre ? Math.min(val, 0.5) : 0,
         b = o.centre ? Math.max(val, 0.5) : val;
       fill.style.left = a * w + 'px';
@@ -204,9 +257,22 @@ window.HXA = window.HXA || {};
     const move = e => {
       const r = t.getBoundingClientRect(),
         val = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      turnTo(val);
+    };
+    // the value line says what it is now; a screen reader hears the same words (α0.5.1: it kept hearing the first one)
+    const turnTo = val => {
       set(val);
       change(val);
+      say(t);
     };
+    t.addEventListener('keydown', e => {
+      const step = (e.shiftKey ? 10 : 1) / 100,
+        by = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: 0.1, PageDown: -0.1, Home: -1, End: 1 }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      turnTo(Math.max(0, Math.min(1, v + by)));
+    });
+    t.addEventListener('keyup', e => o.end && /^(Arrow|Page|Home|End)/.test(e.key) && o.end());
     t.addEventListener('pointerdown', e => {
       t.setPointerCapture(e.pointerId);
       move(e);
@@ -216,6 +282,11 @@ window.HXA = window.HXA || {};
     });
     if (o.end) t.addEventListener('pointerup', () => o.end());
     root.appendChild(t);
+  }
+
+  function say(t) {
+    const line = document.getElementById('valueLine');
+    if (line) t.setAttribute('aria-valuetext', line.textContent);
   }
 
   function value(text, lit) {
@@ -331,7 +402,7 @@ window.HXA = window.HXA || {};
       value('the photo', false);
       hint(st.plates.length > 1 ? 'the bottom layer: the frame the rest sits on' : 'add a layer to stack a picture on it');
     }
-    row(DB.rows.list, layerList(true));
+    showLit(row(DB.rows.list, layerList(true)));
     const m = p.mask,
       acts = [];
     acts.push({ text: '+ layer', tap: () => HXA.App.addPlates(), label: 'Add a layer' }); // no cap (19 Dec 2026)
@@ -509,6 +580,15 @@ window.HXA = window.HXA || {};
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
     b.addEventListener('lostpointercapture', up);
+    // from the keyboard: Space or Enter held
+    b.addEventListener('keydown', e => {
+      if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return;
+      e.preventDefault();
+      b.className = 'word lit';
+      on(true);
+    });
+    b.addEventListener('keyup', up);
+    b.addEventListener('blur', up);
     b.addEventListener('contextmenu', e => e.preventDefault());
   }
 
@@ -521,7 +601,17 @@ window.HXA = window.HXA || {};
     dial(['original', 'post', 'story'], st.ratio, r => HXA.App.setRatio(r));
     const ready = E.isReady();
     value(note || (ready ? 'ready · tap again' : o.w + ' × ' + o.h + ' · jpeg'), !!note || ready);
-    hint(ready ? 'tap it again for Save Image or Instagram' : 'drag the dashed frame to place it');
+    const less = E.limitNote();
+    hint(
+      ready
+        ? 'tap it again for Save Image or Instagram'
+        : less
+          ? 'your photo is bigger: ' +
+            (less === 'graphics limit' ? 'this is the most this device can draw' : less.replace(/^saved at/, 'HXA saves up to'))
+          : st.ratio === 'original'
+            ? 'the whole picture, as you framed it'
+            : 'drag the dashed frame to place it'
+    );
     row(
       DB.rows.actions,
       [
@@ -857,6 +947,7 @@ window.HXA = window.HXA || {};
 
   function build(mode, note) {
     root = document.getElementById('beam');
+    const back = focusedKey();
     root.innerHTML = '';
     root.style.height = Li.L.H + 'px';
     const st = P.state;
@@ -875,6 +966,20 @@ window.HXA = window.HXA || {};
     else if (mode === 'save') saveRows(note);
     else if (mode === 'adjust') adjustRows();
     else if (mode === 'looks') looksRows(note);
+    root.querySelectorAll('.track').forEach(say);
+    if (back && document.documentElement.classList.contains('keys')) refocus(back);
+  }
+
+  // the rows are built anew after every tap: whoever moves with the keyboard keeps their place
+  const keyOf = e => e.dataset.key || e.dataset.id || e.getAttribute('aria-label') || e.textContent;
+  function focusedKey() {
+    const e = document.activeElement;
+    return e && root.contains(e) ? keyOf(e) : null;
+  }
+  function refocus(key) {
+    const all = [...root.querySelectorAll('button:not(:disabled), [tabindex]')],
+      e = all.find(x => keyOf(x) === key) || all.find(x => x.dataset.key === 'dial') || all[0];
+    if (e) e.focus({ preventScroll: true });
   }
 
   HXA.Beam = {

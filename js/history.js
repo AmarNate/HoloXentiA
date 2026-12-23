@@ -11,7 +11,6 @@
  *   { kind: 'frame', frame }               the crop, level, turn and mirror (always the last copy)
  * Effects and adjust lines run in his order on the stacked layers. A look is never in that order: the newest look
  * line is laid on top of all of them (his ruling, 18 Dec 2026). The newest frame line is the frame.
- * α0.5 restructure pass first: the same picture as α0.4.1, pixel for pixel (tools/identity.js); then this.
  */
 window.HXA = window.HXA || {};
 
@@ -53,6 +52,13 @@ window.HXA = window.HXA || {};
     st.at++;
     st.hrev++;
     return true;
+  }
+
+  // a kept bench coming back (keep.js): its lines, and how far along them he was
+  function take(lines, at) {
+    clear();
+    P.state.lines = lines;
+    P.state.at = Math.max(0, Math.min(at, lines.length));
   }
 
   // a line leaving the list frees what it holds on the graphics chip (light's strokes; review, α0.5)
@@ -146,57 +152,59 @@ window.HXA = window.HXA || {};
   let bakeT = null,
     bakeKey = '';
 
+  // the lines the bake holds, first to last
+  let baked = [];
+
   // everything the baked picture depends on besides the list: the layers as they stand
-  function layersKey(w, h) {
+  const layersKey = () => JSON.stringify(P.state.plates.map(p => [p.uid, p.blend, p.opacity, p.scale, p.move, p.hidden, p.mask]));
+
+  // everything that decides the picture, as one text: two equal texts are the same picture (a file made for another
+  // text is not handed over; the kept bench is written again only when it changes)
+  function pictureKey() {
     const st = P.state;
-    return (
-      w + 'x' + h + '|' + st.hrev + '|' + JSON.stringify(st.plates.map(p => [p.uid, p.blend, p.opacity, p.scale, p.move, p.hidden, p.mask]))
-    );
+    return JSON.stringify([layersKey(), st.hrev, st.at, st.adj, st.frame, st.effects, st.look, HXA.Adjust.strokesRev()]);
   }
 
-  // the picture on the screen: layers in 'from', then the done lines (from the bake), then the live steps
+  // the picture on the screen: layers in 'from', then the done lines (from the bake), then the live steps.
+  // α0.5.1: a line added on top (an apply, a redo) runs alone on the bake; before, every line under it ran again
   function screen(ctx, from, to) {
-    const steps = doneSteps();
-    if (!steps.length) return run(ctx, live(), from, to);
-    const key = layersKey(from.w, from.h);
-    if (key !== bakeKey || !bakeT) {
-      const [res, spare] = run(ctx, steps, from, to);
-      if (!bakeT || bakeT.w !== from.w || bakeT.h !== from.h) {
-        HXA.GL.free(ctx, bakeT);
-        bakeT = null;
-        bakeT = HXA.GL.target(ctx, from.w, from.h);
-      }
-      HXA.Compositor.copyInto(res, bakeT);
-      bakeKey = key;
-      [from, to] = [res, spare];
-    } else {
+    const lines = done().filter(stepOf);
+    if (!lines.length) return run(ctx, live(), from, to);
+    const key = from.w + 'x' + from.h + '|' + layersKey(),
+      fits = bakeT && key === bakeKey && baked.length <= lines.length && baked.every((l, i) => l === lines[i]);
+    if (fits && baked.length === lines.length) {
       // nothing live on top (no waiting adjust, no trial, no look): the bake is the picture, no copy needed
       if (liveIdle()) return [bakeT, from];
       HXA.Compositor.copyInto(bakeT, from);
+      return run(ctx, live(), from, to);
     }
+    if (fits) HXA.Compositor.copyInto(bakeT, from);
+    const more = lines.slice(fits ? baked.length : 0).map(stepOf);
+    [from, to] = run(ctx, more, from, to);
+    if (!bakeT || bakeT.w !== from.w || bakeT.h !== from.h) {
+      HXA.GL.free(ctx, bakeT);
+      bakeT = null;
+      bakeT = HXA.GL.target(ctx, from.w, from.h);
+    }
+    HXA.Compositor.copyInto(from, bakeT);
+    bakeKey = key;
+    baked = lines;
+    bakes++;
     return run(ctx, live(), from, to);
   }
 
   // whether the live steps would leave the picture as it is
   const liveIdle = () => !P.state.effects.length && !lookOnTop() && (P.state.comparing || HXA.Adjust.idle(P.state.adj));
 
-  // the graphics chip was rebuilt: the bake and every line's stroke pictures are made again when needed
+  // the graphics chip was rebuilt: the bake is made again when needed (adjust.js drops the lines' strokes itself)
   function reset() {
     bakeT = null;
     bakeKey = '';
-    P.state.lines.forEach(l => l.strokes && (l.strokes.tex = null));
+    baked = [];
   }
 
   // how many times the bake was worked out (the check reads it: it must not grow while nothing under it changes)
   let bakes = 0;
-  const counted =
-    fn =>
-    (...a) => {
-      const k = bakeKey,
-        r = fn(...a);
-      if (bakeKey !== k) bakes++;
-      return r;
-    };
 
   // ── 4. running steps ────────────────────────────────────────────
 
@@ -214,6 +222,8 @@ window.HXA = window.HXA || {};
     forgetPhoto,
     undo,
     redo,
+    take,
+    pictureKey,
     clear,
     copy,
     done,
@@ -224,7 +234,7 @@ window.HXA = window.HXA || {};
     now,
     ofRecipe,
     run,
-    screen: counted(screen),
+    screen,
     reset,
     bakes: () => bakes,
     canUndo: () => P.state.at,

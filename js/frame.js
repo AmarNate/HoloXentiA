@@ -145,6 +145,7 @@ window.HXA = window.HXA || {};
       { VW, VH } = view(),
       w0 = want(ratio);
     f.ratio = ratio;
+    delete f.long;
     let c = { x: 0, y: 0, w: 1, h: 1 };
     if (w0) {
       const have = VW / VH,
@@ -175,8 +176,31 @@ window.HXA = window.HXA || {};
   function turn() {
     const f = F();
     f.rot = (f.rot + (f.flip ? 3 : 1)) % 4; // mirrored, a quarter clockwise on screen is a quarter back underneath
-    setRatio(f.ratio);
+    // α0.5.1: the crop turns with the photo (it used to jump back to the whole picture). A chosen shape stays that
+    // shape (a 4:5 post is still 4:5): as long as it was, on the same spot, fitted inside the picture
+    const q = c => ({ x: 1 - c.y - c.h, y: c.x, w: c.h, h: c.w }),
+      c = q(f.base || f.crop);
+    if (Array.isArray(DB.adjust.ratios[f.ratio])) {
+      const { VW, VH } = view();
+      // the size he chose is remembered through the turns: a 9:16 has less room lying down, and has it back standing up
+      f.long = f.long || Math.max(c.w * VW, c.h * VH);
+      f.base = shaped(c, want(f.ratio), f.long);
+    } else f.base = c;
+    f.crop = fit(f.base);
   }
+
+  // a crop of the shape w0 (width over height, in pixels) on c's middle, its long side 'long' pixels where there is room
+  function shaped(c, w0, long) {
+    const { VW, VH } = view(),
+      pw = w0 >= 1 ? long : long * w0,
+      k = Math.min(1, VW / pw, (VH * w0) / pw), // never bigger than the picture
+      w = (pw * k) / VW,
+      h = ((pw / w0) * k) / VH,
+      mid = (at, size) => clamp(at - size / 2, 0, 1 - size);
+    return { x: mid(c.x + c.w / 2, w), y: mid(c.y + c.h / 2, h), w, h };
+  }
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   function flip() {
     const f = F(),
@@ -192,8 +216,22 @@ window.HXA = window.HXA || {};
     if (c.w < DB.adjust.minCrop || c.h < DB.adjust.minCrop || !fits(c)) return false;
     F().crop = { ...c };
     F().base = { ...c };
+    delete F().long;
     return true;
   }
+
+  // whether two frames show the same picture (four quarter turns come back with the last digits a hair off)
+  function same(a, b) {
+    const near = (x, y) => Math.abs((x || 0) - (y || 0)) < 1e-6;
+    return (
+      a.rot === b.rot &&
+      a.flip === b.flip &&
+      a.ratio === b.ratio &&
+      ['angle', 'pv', 'ph'].every(k => near(a[k], b[k])) &&
+      sameCrop(a.crop, b.crop)
+    );
+  }
+  const sameCrop = (a, b) => ['x', 'y', 'w', 'h'].every(k => Math.abs(a[k] - b[k]) < 1e-6);
 
   function isIdentity() {
     const f = F(),
@@ -327,6 +365,8 @@ window.HXA = window.HXA || {};
     flip,
     tryCrop,
     isIdentity,
+    same,
+    sameCrop,
     size,
     aspect,
     toStack,

@@ -33,8 +33,8 @@ window.HXA = window.HXA || {};
     return Math.max(a, Math.min(b, v));
   }
 
-  // the pixel size the chosen destination gets
-  function outSize() {
+  // the pixel size the chosen destination asks for, before the limits
+  function asked() {
     const st = P.state,
       base = HXA.Frame.size(false), // the framed picture in the photo's own pixels
       c = cropRect();
@@ -46,13 +46,11 @@ window.HXA = window.HXA || {};
     return { w: Math.max(1, Math.round(c.w * base.w)), h: Math.max(1, Math.round(c.h * base.h)) };
   }
 
-  // ── 2. making the file ──────────────────────────────────────────
-
-  async function make(onStep) {
+  // the size the file will really have, and why when it is less than asked (α0.5.1: shown before the tap, not after)
+  function limited() {
     const C = HXA.Compositor,
-      c = cropRect(),
-      cropAt = JSON.stringify(P.state.crop);
-    let o = outSize(),
+      c = cropRect();
+    let o = asked(),
       note = '';
     const longest = Math.max(o.w / c.w, o.h / c.h);
     if (longest > C.maxSize()) {
@@ -62,9 +60,21 @@ window.HXA = window.HXA || {};
     const frame = (o.w / c.w) * (o.h / c.h);
     if (frame > DB.limits.saveFramePixels) {
       o = scaleBy(o, Math.sqrt(DB.limits.saveFramePixels / frame));
-      note = 'saved at 24 MP';
+      note = 'saved at 25 MP';
     }
-    let px;
+    return { o, note };
+  }
+
+  const outSize = () => limited().o;
+
+  // ── 2. making the file ──────────────────────────────────────────
+
+  async function make(onStep) {
+    const c = cropRect(),
+      cropAt = JSON.stringify(P.state.crop),
+      key = HXA.History.pictureKey();
+    let { o, note } = limited(),
+      px;
     try {
       px = await render(o, c, onStep);
     } catch {
@@ -75,7 +85,7 @@ window.HXA = window.HXA || {};
     await step(onStep, 'encoding');
     const blob = await encode(px, o.w, o.h);
     const file = new File([blob], fileName(), { type: 'image/jpeg' });
-    ready = { file, size: o, note, ratio: P.state.ratio, cropAt };
+    ready = { file, size: o, note, ratio: P.state.ratio, cropAt, key };
     return ready;
   }
 
@@ -176,6 +186,7 @@ window.HXA = window.HXA || {};
   HXA.Export = {
     cropRect,
     outSize,
+    limitNote: () => limited().note,
     make,
     share,
     isReady: () => !!ready,

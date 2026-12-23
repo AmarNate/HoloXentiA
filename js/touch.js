@@ -427,6 +427,7 @@ window.HXA = window.HXA || {};
     if (!pts.size) grabbed = false;
     start = pts.size ? snapshot() : null;
     if (!pts.size && (ring || lastPaint)) {
+      if (P.state.brush.mode === 'erase') HXA.Adjust.rubbedOut(); // everything rubbed out is nothing waiting (α0.5.1)
       ring = null;
       lastPaint = null;
       HXA.App.changed('rows'); // the dial's dot for dodge & burn, and the ring gone

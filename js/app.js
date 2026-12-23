@@ -9,6 +9,7 @@
  *   6. back and start over
  *   7. adjust (α0.3): groups, options, live values, compare, dodge & burn, grading, the frame
  *   8. looks (α0.3): the recipes, tried first; strength; apply / cancel; yours saved on this phone
+ *   9. (α0.5.1) the bench coming back after a reload (keep.js reads it, this puts it on)
  */
 window.HXA = window.HXA || {};
 
@@ -20,6 +21,8 @@ window.HXA = window.HXA || {};
     $ = id => document.getElementById(id);
   let backArmed = 0,
     busy = false,
+    loading = false,
+    noteTimer = 0,
     lastSection = 'layers',
     hiddenFrom = null, // (α0.4.1a) the mode the deck was hidden from, so it comes back exactly there, trial and all
     shots = null, // the picks' previews, made when the effects open
@@ -34,7 +37,14 @@ window.HXA = window.HXA || {};
 
   function start() {
     if (!HXA.Compositor.init($('plate'))) {
-      $('empty').innerHTML = '<p class="lit">this browser has no WebGL2</p><p class="off">HXA needs it to draw your plates</p>';
+      // α0.5.1: the stage is laid out first (it had no height, so the message was cut off and the screen stayed black)
+      Li.layout();
+      $('empty').style.top = Li.L.H * 0.4 + 'px';
+      $('empty').innerHTML =
+        '<p class="lit">this browser cannot draw your photo</p>' +
+        '<p class="off">HXA needs WebGL2, the part that draws pictures</p>' +
+        '<p class="off">open it in the newest Safari or Chrome</p>';
+      ['x', 'markH', 'markA', 'guideBtn', 'back', 'save'].forEach(id => ($(id).hidden = true));
       return;
     }
     HXA.Beam.onPress($('x'), tapX, () => HXA.Guide.open());
@@ -56,12 +66,25 @@ window.HXA = window.HXA || {};
     loadYours();
     raiseBySwipe();
     window.addEventListener('resize', () => changed('layout'));
+    window.addEventListener('storage', e => e.key === YOURS && otherTabSaved());
+    document.addEventListener('keydown', escape);
     $('plate').addEventListener('webglcontextlost', e => e.preventDefault());
     $('plate').addEventListener('webglcontextrestored', () => HXA.Compositor.restore());
     changed('layout');
+    HXA.Keep.start();
+  }
+
+  // Escape steps back, like the word back: out of the guide first, then the mask, the trial, the deck (never as far as
+  // starting over)
+  function escape(e) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (!$('guide').hidden) HXA.Guide.close();
+    else if (P.state.asking) answerSave('stay');
+    else if (P.state.mode !== 'closed') back();
   }
 
   function tapX() {
+    if (HXA.Keep.waking() || loading) return;
     if (!P.state.plates.length) {
       $('pick').value = '';
       $('pick').click();
@@ -130,7 +153,7 @@ window.HXA = window.HXA || {};
   // what: 'layout' | 'picture' | 'rows' | 'crop'
   function changed(what) {
     const st = P.state;
-    $('turn').hidden = window.innerWidth <= window.innerHeight;
+    turnWords();
     if (what === 'layout') {
       Li.layout();
       sizeCanvas();
@@ -154,6 +177,17 @@ window.HXA = window.HXA || {};
     HXA.Touch.placeTouch();
     chrome();
     if (what !== 'rows' && what !== 'crop') HXA.Compositor.request();
+    HXA.Keep.soon();
+  }
+
+  // wider than tall: a phone is asked to turn; a computer is told what the window has to be (α0.5.1)
+  function turnWords() {
+    const wide = Li.width() > window.innerHeight,
+      computer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    $('turn').hidden = !wide;
+    if (!wide) return;
+    $('turnWhat').textContent = computer ? 'HXA is built for a phone' : 'turn the phone upright';
+    $('turnWhy').textContent = computer ? 'open it there, or make this window tall and narrow' : 'the bench is built for portrait';
   }
 
   // the photo canvas at the phone's real pixel density, so the plate is sharp
@@ -219,13 +253,13 @@ window.HXA = window.HXA || {};
     $('back').textContent = backArmed ? 'start over?' : 'back';
     $('save').className = 'word top ' + (st.mode === 'save' ? 'lit' : 'off');
     $('empty').hidden = has;
-    $('empty').style.top = L.xY - 110 + 'px';
+    $('empty').style.top = L.xY - 134 + 'px';
     if (has !== homeShown) {
       homeShown = has;
       HXA.Home.show(!has);
     }
     $('plate').style.visibility = has ? 'visible' : 'hidden';
-    $('busy').style.top = L.xY - 60 + 'px';
+    placeNote();
   }
 
   function setMode(m) {
@@ -269,33 +303,70 @@ window.HXA = window.HXA || {};
     });
   }
 
-  function note(text) {
+  // a message in a place of its own (α0.5.1: it used to print over the deck's last row and stay there): above the deck,
+  // or above the words of the empty bench; ms: how long it stays, or until the next one
+  function note(text, ms) {
     const b = $('busy');
+    clearTimeout(noteTimer);
     b.textContent = text;
     b.className = 'busy ' + (text ? 'lit' : 'off');
+    placeNote();
+    if (ms) noteTimer = setTimeout(() => note(''), ms);
+  }
+
+  function placeNote() {
+    const L = Li.L,
+      b = $('busy');
+    if (!L.xY) return;
+    const floor = !P.state.plates.length ? L.xY - 146 : P.state.mode === 'closed' ? L.xY - 44 : L.deckTop - 10;
+    b.style.bottom = L.H - floor + 'px';
   }
 
   // ── 3. layers ───────────────────────────────────────────────────
 
-  // the first picture picked is the photo; any more picked with it go on top as layers (screen)
+  // the first picture picked is the photo; any more picked with it go on top as layers (screen).
+  // α0.5.1: each file on its own, so one that cannot be opened is named and the others still land
   async function loadFiles(list, asBase) {
-    const files = [...(list || [])];
-    if (!files.length) return;
+    const files = [...(list || [])],
+      failed = [];
+    if (!files.length || loading) return;
+    loading = true;
     note('loading');
-    if (!P.state.plates.length) freshPicture();
-    try {
-      // no cap on layers (his ruling, 19 Dec 2026): the four-layer limit went with the four-effect one
-      for (const f of files) P.addPlate(await P.load(f));
-      note('');
-    } catch {
-      note('could not open that picture');
+    let holes = false;
+    // no cap on layers (his ruling, 19 Dec 2026): the four-layer limit went with the four-effect one
+    for (const f of files) {
+      try {
+        const p = await P.load(f);
+        if (!P.state.plates.length) {
+          freshPicture();
+          holes = p.seeThrough;
+        }
+        P.addPlate(p);
+      } catch {
+        failed.push(f.name);
+      }
     }
-    if (asBase || P.state.mode === 'closed') P.state.mode = 'layers';
+    loading = false;
+    loadedNote(files.length, failed, holes);
+    const landed = failed.length < files.length;
+    if (landed && (asBase || P.state.mode === 'closed')) P.state.mode = 'layers';
     changed('layout');
-    if (asBase) bloom();
+    if (asBase && landed) bloom();
+  }
+
+  function loadedNote(n, failed, holes) {
+    const short = f => (f.length > 22 ? f.slice(0, 19) + '…' : f);
+    if (failed.length)
+      note(
+        'could not open ' + (failed.length > 1 ? failed.length + ' of ' + n + ': ' : '') + failed.slice(0, 3).map(short).join(', '),
+        7000
+      );
+    else if (holes) note('this picture is see-through in places: at the bottom of the layers those places are black', 7000);
+    else note('');
   }
 
   function addPlates() {
+    if (loading) return;
     $('add').value = '';
     $('add').click();
   }
@@ -606,9 +677,17 @@ window.HXA = window.HXA || {};
         HXA.Beam.build('save', step);
         Li.drawLight(true);
       });
-      // he may have left the save or changed the frame while it was being made: then the file is not his frame
-      if (st.mode !== 'save' || made.ratio !== st.ratio || made.cropAt !== JSON.stringify(st.crop)) E.clear();
-      else HXA.Beam.build('save', made.note ? 'ready · ' + made.note : null);
+      // he may have left the save, moved the frame or changed the picture while it was being made: then the file is not
+      // what is on the screen, and it is thrown away (α0.5.1: the picture is compared too)
+      if (
+        st.mode !== 'save' ||
+        made.ratio !== st.ratio ||
+        made.key !== HXA.History.pictureKey() ||
+        made.cropAt !== JSON.stringify(st.crop)
+      ) {
+        E.clear();
+        if (st.mode === 'save') HXA.Beam.build('save');
+      } else HXA.Beam.build('save', made.note ? 'ready · ' + made.note : null);
     } catch (e) {
       HXA.Beam.build('save', 'could not make it · ' + (e && e.message ? e.message.slice(0, 24) : 'memory'));
     }
@@ -710,7 +789,7 @@ window.HXA = window.HXA || {};
     const a = HXA.History.frame(); // α0.5: the frame's dot means away from the frame applied last
     if (id === 'dodge') return HXA.Adjust.painted();
     if (id === 'grading') return AD.tones.some(t => st.adj.grade[t].a > 0);
-    if (id === 'crop') return JSON.stringify(f.crop) !== JSON.stringify(a.crop) || f.ratio !== a.ratio;
+    if (id === 'crop') return !HXA.Frame.sameCrop(f.crop, a.crop) || f.ratio !== a.ratio;
     if (id === 'straighten') return f.angle !== a.angle;
     if (id === 'rotate') return f.rot !== a.rot;
     if (id === 'flip') return f.flip !== a.flip;
@@ -739,6 +818,7 @@ window.HXA = window.HXA || {};
   function resetAdjAll() {
     const st = P.state;
     st.adj = P.freshAdjust();
+    HXA.Adjust.clearStrokes(); // the painted light sits in light, so it goes too (α0.5.1)
     changed('picture');
   }
 
@@ -746,7 +826,7 @@ window.HXA = window.HXA || {};
 
   // whether a group of adjust has changes waiting for its apply
   function groupWaiting(g) {
-    if (g === 'frame') return JSON.stringify(P.state.frame) !== JSON.stringify(HXA.History.frame());
+    if (g === 'frame') return !HXA.Frame.same(P.state.frame, HXA.History.frame());
     return AD[g].some(([id]) => adjChanged(id));
   }
   const adjustWaiting = () => AD.groups.some(groupWaiting);
@@ -1039,60 +1119,94 @@ window.HXA = window.HXA || {};
 
   // what he has now (adjust and the effects) kept as a look of his own, on this phone
   function saveYours() {
-    const st = P.state;
-    if (st.yours.length >= DB.limits.yours) {
-      HXA.Beam.build('looks', DB.limits.yours + ' of yours for now');
-      Li.drawLight(true);
-      return;
-    }
+    const st = P.state,
+      say = text => {
+        if (st.look) return note(text, 4000); // the value line belongs to the look being tried
+        HXA.Beam.build('looks', text);
+        Li.drawLight(true);
+      };
+    // asked first, so a refusal changes nothing on the bench
+    if (readYours().length >= DB.limits.yours) return say(DB.limits.yours + ' of yours for now');
+    if (!stepsNow().length && !(st.look && !st.look.none)) return say('nothing to save yet');
     // saving while a look is tried keeps it: what is saved is what is on the screen
     if (st.look) applyLook();
-    let n = 1;
-    while (st.yours.some(y => y.name === 'yours ' + n)) n++;
-    // α0.5: yours keeps the history's steps in his order (dodge & burn stay with the photo they were painted on)
-    const steps = HXA.History.done()
-      .filter(l => l.kind === 'adjust' || l.kind === 'effect')
-      .map(l => (l.kind === 'adjust' ? { kind: 'adjust', adj: HXA.History.copy(l.adj) } : { kind: 'effect', e: HXA.History.copy(l.e) }));
-    // the look on top goes in last, as its steps, so yours is what the screen shows
-    const L = HXA.History.newest('look');
-    if (L && !L.none)
-      HXA.History.ofRecipe(atStrength(L.recipe, L.strength)).forEach(x =>
-        steps.push(x.kind === 'adjust' ? { kind: 'adjust', adj: HXA.History.copy(x.adj) } : { kind: 'effect', e: HXA.History.copy(x.e) })
-      );
-    st.yours.unshift({ name: 'yours ' + n, recipe: { steps }, uid: newUid() });
-    keepYours();
-    lookShotsCache = null;
+    const steps = stepsNow();
+    let name = '';
+    const kept = changeYours(list => {
+      let n = 1;
+      while (list.some(y => y.name === 'yours ' + n)) n++;
+      name = 'yours ' + n;
+      return [{ name, recipe: { steps }, uid: newUid() }].concat(list);
+    });
     HXA.Beam.holdLook(0);
     changed('picture');
-    HXA.Beam.build('looks', 'saved as yours ' + n);
-    Li.drawLight(true);
+    say(kept ? 'saved as ' + name : name + ' · not kept, no room');
+  }
+
+  // the steps on the picture now, as a look keeps them, in his order (α0.5); dodge & burn stay with the photo they were
+  // painted on; the look on top goes in last, as its steps, so yours is what the screen shows
+  function stepsNow() {
+    const H = HXA.History,
+      adj = a => ({ kind: 'adjust', adj: H.copy(a) }),
+      fx = e => ({ kind: 'effect', e: H.copy(e) }),
+      steps = H.done()
+        .filter(l => l.kind === 'effect' || (l.kind === 'adjust' && !HXA.Adjust.idle(l.adj, { painted: false })))
+        .map(l => (l.kind === 'adjust' ? adj(l.adj) : fx(l.e))),
+      L = H.newest('look');
+    if (L && !L.none) H.ofRecipe(atStrength(L.recipe, L.strength)).forEach(x => steps.push(x.kind === 'adjust' ? adj(x.adj) : fx(x.e)));
+    return steps;
   }
 
   function renameYours(i) {
-    const y = P.state.yours[i];
-    if (!y) return;
-    const n = window.prompt('Name this look', y.name);
-    if (n && n.trim()) y.name = n.trim().slice(0, 12).toLowerCase();
-    keepYours();
-    HXA.Beam.holdLook(i);
+    const y = P.state.yours[i],
+      n = y && window.prompt('Name this look', y.name);
+    if (!n || !n.trim()) return;
+    changeYours(list => list.map(o => (o.uid === y.uid ? { ...o, name: n.trim().slice(0, 12).toLowerCase() } : o)));
+    HXA.Beam.holdLook(P.state.yours.findIndex(o => o.uid === y.uid));
     changed('rows');
   }
 
   function removeYours(i) {
-    P.state.yours.splice(i, 1);
-    keepYours();
-    lookShotsCache = null;
+    const y = P.state.yours[i];
+    if (y) changeYours(list => list.filter(o => o.uid !== y.uid));
     HXA.Beam.clearActions();
     changed('rows');
   }
 
-  // yours live in this browser on this phone (nothing leaves it); a browser that refuses storage just forgets them
-  function keepYours() {
+  // yours live in this browser on this phone (nothing leaves it). α0.5.1: every change starts from what is stored now
+  // (another tab may have saved since), and says whether it was kept: true, or false when the browser refused it
+  function changeYours(change) {
+    const st = P.state,
+      stored = readYours(),
+      list = change(st.yours.filter(y => y.only && !stored.some(o => o.uid === y.uid)).concat(stored));
+    let kept = true;
     try {
-      localStorage.setItem(YOURS, JSON.stringify(P.state.yours));
+      localStorage.setItem(YOURS, JSON.stringify(list.map(y => ({ name: y.name, recipe: y.recipe, uid: y.uid }))));
+      list.forEach(y => delete y.only);
     } catch {
-      /* storage refused: yours last until the page closes */
+      kept = false;
+      list.forEach(y => stored.some(o => o.uid === y.uid) || (y.only = true)); // only: on the screen, not in the store
     }
+    takeYours(list);
+    return kept;
+  }
+
+  // the list on the strip changes: a look being tried is found again by its mark, not by its place
+  function takeYours(list) {
+    const st = P.state,
+      tried = st.look && !st.look.none ? lookList()[st.look.at].ref : null;
+    st.yours = list;
+    lookShotsCache = null;
+    if (!tried) return;
+    const at = lookList().findIndex(L => L.ref === tried);
+    if (at < 0) st.look = null;
+    else st.look.at = at;
+  }
+
+  // another tab saved, renamed or removed one of yours
+  function otherTabSaved() {
+    takeYours(P.state.yours.filter(y => y.only).concat(readYours()));
+    changed(P.state.mode === 'looks' ? 'picture' : 'rows');
   }
 
   // every look of yours its own mark, so the strip knows which one a look line holds even after renames and removals
@@ -1104,40 +1218,134 @@ window.HXA = window.HXA || {};
     return Object.assign(d, e, { v: Object.assign(d.v, e.v), trial: undefined });
   }
 
-  // saved steps: only the kinds a recipe holds, adjust values filled in with today's defaults
+  // saved adjust values filled in with today's defaults; a grading part that is damaged or missing is left at rest
+  // (α0.5.1: one damaged look used to stop the whole looks section)
+  function cleanAdj(a) {
+    const adj = P.freshAdjust();
+    Object.keys(adj).forEach(k => k !== 'grade' && isFinite(a[k]) && a[k] !== null && (adj[k] = Number(a[k])));
+    AD.tones.forEach(t => {
+      const g = a.grade && a.grade[t];
+      if (g && Number.isFinite(g.h) && Number.isFinite(g.a)) adj.grade[t] = { h: g.h, a: g.a };
+    });
+    return adj;
+  }
+
+  // saved steps: only the kinds a recipe holds
   function cleanSteps(list) {
     return list
       .filter(x => x && ((x.kind === 'adjust' && x.adj) || (x.kind === 'effect' && x.e && DB.effects[x.e.id])))
-      .map(x =>
-        x.kind === 'effect' ? { kind: 'effect', e: cleanEffect(x.e) } : { kind: 'adjust', adj: { ...P.freshAdjust(), ...x.adj } }
-      );
+      .map(x => (x.kind === 'effect' ? { kind: 'effect', e: cleanEffect(x.e) } : { kind: 'adjust', adj: cleanAdj(x.adj) }));
   }
 
-  function loadYours() {
+  // one saved look as today's build wants it, or null when nothing in it can be used
+  function cleanLook(y) {
     try {
-      const v = JSON.parse(localStorage.getItem(YOURS) || '[]');
-      if (!Array.isArray(v)) return;
-      // a look saved by an older build is filled in with today's defaults, so every option has a value
-      P.state.yours = v
-        .filter(y => y && y.name && y.recipe && ((y.recipe.adj && Array.isArray(y.recipe.effects)) || Array.isArray(y.recipe.steps)))
-        .map(y => {
-          const uid = String(y.uid || newUid());
-          if (y.recipe.steps) return { name: String(y.name).slice(0, 12), recipe: { steps: cleanSteps(y.recipe.steps) }, uid };
-          const adj = Object.assign(P.freshAdjust(), y.recipe.adj, { grade: P.freshAdjust().grade });
-          AD.tones.forEach(t => {
-            const g = y.recipe.adj.grade && y.recipe.adj.grade[t];
-            if (g && isFinite(g.h) && isFinite(g.a)) adj.grade[t] = { h: g.h, a: g.a };
-          });
-          const effects = y.recipe.effects.filter(e => e && DB.effects[e.id]).map(cleanEffect);
-          return { name: String(y.name).slice(0, 12), recipe: { adj, effects }, uid };
-        });
+      const r = y.recipe,
+        uid = String(y.uid || newUid()),
+        name = String(y.name).slice(0, 12);
+      if (Array.isArray(r.steps)) return { name, recipe: { steps: cleanSteps(r.steps) }, uid };
+      const effects = r.effects.filter(e => e && DB.effects[e.id]).map(cleanEffect);
+      return { name, recipe: { adj: cleanAdj(r.adj), effects }, uid };
     } catch {
-      P.state.yours = [];
+      return null;
     }
+  }
+
+  // what is stored now; a store that cannot be read at all is set aside before anything is written over it
+  function readYours() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(YOURS);
+      const v = JSON.parse(raw || '[]');
+      if (Array.isArray(v)) return v.map(cleanLook).filter(Boolean);
+    } catch {
+      /* not a list: below */
+    }
+    try {
+      if (raw) localStorage.setItem(YOURS + '.damaged', raw);
+    } catch {
+      /* no room to set it aside */
+    }
+    return [];
+  }
+
+  // looks from before each had its own mark get one now, written back once, so rename and remove find them
+  function loadYours() {
+    P.state.yours = readYours();
+    try {
+      if (JSON.parse(localStorage.getItem(YOURS) || '[]').some(y => y && !y.uid)) changeYours(() => P.state.yours);
+    } catch {
+      /* nothing stored, or nothing that can be read */
+    }
+  }
+
+  // ── 9. the bench coming back (α0.5.1) ───────────────────────────
+
+  // rec: what keep.js wrote down; plates: its photos, opened again. The bench stands as it was, what was being tried
+  // still being tried
+  function takeBench(rec, plates) {
+    const st = P.state,
+      H = HXA.History,
+      lines = rec.lines.map(cleanLine), // before anything lands: a line that cannot be read stops it all here
+      adj = cleanAdj(rec.adj);
+    freshPicture();
+    plates.forEach(p => {
+      const k = p.kept;
+      p.key = k.key;
+      P.addPlate(p);
+      Object.assign(p, { blend: k.blend, opacity: k.opacity, scale: k.scale, move: k.move, mask: k.mask, hidden: k.hidden });
+      delete p.kept;
+    });
+    H.take(lines, rec.at);
+    Object.assign(st, {
+      sel: Math.min(rec.sel, plates.length - 1),
+      adj,
+      frame: Object.assign(P.freshFrame(), rec.frame),
+      crop: rec.crop,
+      ratio: rec.ratio,
+      dest: rec.dest,
+      adjGroup: rec.adjGroup,
+      adjParam: Object.assign(st.adjParam, rec.adjParam),
+      brush: Object.assign(st.brush, rec.brush),
+      tone: rec.tone || st.tone
+    });
+    HXA.Adjust.takeStrokes(rec.strokes);
+    st.mode = modeBack(rec);
+    if (SECTION[st.mode]) lastSection = SECTION[st.mode];
+    changed('layout');
+  }
+
+  // a line written down by an older build gets today's defaults for what it did not know
+  function cleanLine(l) {
+    if (l.kind === 'effect') return { ...l, e: cleanEffect(l.e) };
+    if (l.kind === 'adjust') return { ...l, adj: cleanAdj(l.adj) };
+    if (l.kind === 'look' && l.recipe) return { ...l, recipe: cleanLook({ name: l.name, recipe: l.recipe }).recipe };
+    return l;
+  }
+
+  // the deck opens where something was being tried, else where he was (the save and the mask are not places to land in)
+  function modeBack(rec) {
+    const st = P.state;
+    if (rec.trying) {
+      const e = Object.assign(cleanEffect(rec.trying), { trial: true });
+      st.effects = [e];
+      st.fxSel = 0;
+      st.trial = { kind: 'effect', e, sel: 0 };
+      return 'effects';
+    }
+    if (rec.look) {
+      const at = rec.look.none ? -1 : lookList().findIndex(L => L.ref === rec.look.ref);
+      if (rec.look.none || at >= 0) st.look = rec.look.none ? { none: true } : { at, strength: rec.look.strength };
+      if (st.look) return 'looks';
+    }
+    if (adjustWaiting()) return 'adjust';
+    return SECTION[rec.mode] ? rec.mode : 'closed';
   }
 
   HXA.App = {
     isBusy: () => busy,
+    note,
+    takeBench,
     changed,
     setMode,
     select,

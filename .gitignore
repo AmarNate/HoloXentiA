@@ -2,3 +2,7 @@
 kit/
 boards/
 node_modules/
+# what the checks make: test photos, screenshots, saved files
+tools/out/
+__pycache__/
+.DS_Store
